@@ -1,0 +1,4 @@
+interface:
+  display_name: "EasyHire Brand Guidelines"
+  short_description: "Apply EasyHire brand standards to deliverables"
+  default_prompt: "Apply EasyHire brand guidelines to this artifact and keep outputs consistent."
