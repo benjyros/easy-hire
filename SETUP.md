@@ -23,6 +23,14 @@ Run API + NiceGUI UI:
 uvicorn easyhire.ui_app:app --reload --app-dir src
 ```
 
+Optional NiceGUI/FastAPI bootstrap env vars:
+
+```bash
+export EASYHIRE_UI_MOUNT_PATH="/"
+export EASYHIRE_UI_STORAGE_SECRET="replace-me-in-production"
+export EASYHIRE_UI_SHOW_WELCOME_MESSAGE="false"
+```
+
 ## 2. Daily Start (Already Setup Once)
 
 ```bash

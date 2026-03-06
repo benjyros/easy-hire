@@ -1,5 +1,5 @@
-fastapi
-nicegui
-sqlalchemy
-uvicorn[standard]
-pytest
+fastapi==0.135.1
+nicegui==3.8.0
+sqlalchemy==2.0.48
+uvicorn[standard]==0.41.0
+pytest==9.0.2
