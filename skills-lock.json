@@ -16,6 +16,11 @@
       "sourceType": "github",
       "computedHash": "fa51843cda87fc738f819c937cc697691255684d27d598dbc64a3a121e480064"
     },
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "computedHash": "6412eb4eb3b91595ebab937f0c69501240e7ba761b3d82510b5cf506ec5c7adc"
+    },
     "openai-docs": {
       "source": "openai/skills",
       "sourceType": "github",
@@ -50,26 +55,6 @@
       "source": "openai/skills",
       "sourceType": "github",
       "computedHash": "3d5d532563bea44a0bd852b9d890fea848e1549035638e3ca119f0016bfb4632"
-    },
-    "security-best-practices": {
-      "source": "openai/skills",
-      "sourceType": "github",
-      "computedHash": "c27616fb4e27999605b90b261dc729784420c8d77bd1a98748384ffaa5b35704"
-    },
-    "security-ownership-map": {
-      "source": "openai/skills",
-      "sourceType": "github",
-      "computedHash": "0eefbaabdbe0ccfc39555195b9a7f7c8369abe1b4dc969aabb2e5aec8c3705ab"
-    },
-    "security-threat-model": {
-      "source": "openai/skills",
-      "sourceType": "github",
-      "computedHash": "b3ad2dc0b2eee1f189680fdb8cf3b17853f12ab3403d389393f4237ebc6f9821"
-    },
-    "sentry": {
-      "source": "openai/skills",
-      "sourceType": "github",
-      "computedHash": "ded66300cf449c4507b54964f5536dc86d8697654f0ea4b5986c1a9cd278f3c0"
     }
   }
 }
