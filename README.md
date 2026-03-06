@@ -1,5 +1,7 @@
 # EasyHire – Smart Recruiting Platform
 
+> Quick start for the team: see [SETUP.md](SETUP.md).
+
 <!-- TODO: Replace with an actual screenshot once the UI is implemented -->
 <!-- ![UI Showcase](docs/ui-images/ui_showcase.png) -->
 

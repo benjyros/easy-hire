@@ -1,0 +1,5 @@
+fastapi
+nicegui
+sqlalchemy
+uvicorn[standard]
+pytest
