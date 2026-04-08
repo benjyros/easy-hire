@@ -24,7 +24,7 @@ Before any implementation begins, the team defines the system boundaries to allo
 ### Phase 2: Independent Implementation (Role-Based)
 Using the defined contracts, each team member implements their layer independently using Mock Data (dummy data).
  
-#### 👤 Person A: Database & Data Layer
+#### 👤 Oltian (@okadriu): Database & Data Layer
 **Responsibility:** Data persistence, database modeling, and data integrity.
 * **Tasks:**
   * Set up the SQLite database engine using SQLAlchemy.
@@ -32,14 +32,14 @@ Using the defined contracts, each team member implements their layer independent
   * Implement CRUD operations (Create, Read, Update, Delete) so the rest of the system can interact with the database.
   * *Independence:* Test database operations locally using basic Python scripts to insert and retrieve dummy data.
  
-#### 👤 Person B: API, Business Logic & AI
-**Responsibility:** System intelligence, AI integration, and the REST API.
+#### 👤 Benjamin (@benjyros) + Oltian (@okadriu): API, Business Logic & AI
+**Responsibility:** System intelligence, AI integration, and the REST API. Benjy owns API endpoints and general logic; Oltian owns AI/CV matching.
 * **Tasks:**
   * Implement the REST API endpoints using FastAPI.
   * Build the core business logic that takes the CV text, communicates with the AI, and calculates the Match Score.
   * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the API logic (e.g., via Postman), without waiting for the real database to be finished.
  
-#### 👤 Person C: Frontend & User Interface
+#### 👤 Andrea (@andrea-materazzo): Frontend & User Interface
 **Responsibility:** User Experience (UX), visual presentation, and user interaction.
 * **Tasks:**
   * Build the browser-based UI using NiceGUI, including input forms for applicants and the data dashboard for HR managers.
@@ -48,8 +48,8 @@ Using the defined contracts, each team member implements their layer independent
  
 ### Phase 3: Project Integration
 The team connects the independently developed layers:
-* Person C replaces UI mock data with direct calls to Person B's logic.
-* Person B replaces the Mock DB lists with direct calls to Person A's database operations.
+* Andrea replaces UI mock data with direct calls to Benjamin's API logic.
+* Benjamin replaces the Mock DB lists with direct calls to Oltian's database operations.
 * The real AI API calls are activated and tested end-to-end.
  
 ### Phase 4: Testing, QA & Deployment
