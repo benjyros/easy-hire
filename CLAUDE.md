@@ -28,7 +28,7 @@ Three-tier layered architecture:
 
 **Presentation** (`src/easyhire/ui/`) — NiceGUI components rendered server-side via Vue.js/Quasar. No business logic in UI layer.
 
-**Application** (`src/easyhire/api/`, `src/easyhire/services/`) — FastAPI REST endpoints + service classes for business logic and AI integration.
+**Application** (`src/easyhire/services/`) — Service classes for business logic and AI integration. NiceGUI pages call these directly — no HTTP layer between UI and services. The `src/easyhire/api/` folder exists only for the `/api/health` health check endpoint (used by the deployment platform).
 
 **Persistence** (`src/easyhire/db/`) — SQLAlchemy 2.0 ORM with SQLite. Repository pattern for data access. Alembic for migrations.
 
@@ -45,10 +45,10 @@ Three-tier layered architecture:
 
 ### Testing
 
-`tests/conftest.py` adds `src/` to `sys.path`. Unit tests test models in isolation; integration tests spin up the full app and hit endpoints via `TestClient`.
+`tests/conftest.py` adds `src/` to `sys.path`. Unit tests test models and services in isolation. Integration tests spin up the full app via `TestClient` only for the health check endpoint; all other integration tests call services directly with an in-memory SQLite DB.
 
 ## Current State
 
-Phase 1 (bootstrap) is complete: app factory, health check endpoint (`GET /api/health`), Candidate SQLAlchemy model, NiceGUI home page, and test scaffolding exist.
+Pre-phase (bootstrap) is complete: app factory, health check endpoint (`GET /api/health`), Candidate SQLAlchemy model, NiceGUI home page, and test scaffolding exist.
 
 `src/easyhire/services/`, `src/easyhire/db/repositories/`, `src/easyhire/ui/components/`, `src/easyhire/ui/theme/`, and `alembic/versions/` are empty placeholders awaiting Phase 2 implementation.

@@ -5,7 +5,7 @@ A browser-based web application for HR departments. Applicants submit their deta
  
 ## 2. Tech Stack
 * **Frontend:** NiceGUI (Python-based UI rendered in the browser)
-* **API & Logic:** Python Service Classes (NiceGUI calls service logic directly server-side; FastAPI endpoints may be added for specific cases — see note below)
+* **Logic:** Python Service Classes — NiceGUI pages call these directly server-side (no HTTP layer between UI and services)
 * **Database:** SQLite with SQLAlchemy (ORM)
 * **AI Integration:** OpenAI API (or local LLM prompt engineering)
 * **Hosting:** Render (Web Service using SQLite; ephemeral storage upon restart is accepted)
@@ -18,7 +18,7 @@ A browser-based web application for HR departments. Applicants submit their deta
 Before any implementation begins, the team defines the system boundaries to allow independent coding:
 * **UI/UX:** Define wireframes and Use Cases for the Frontend.
 * **Data Contracts:** Define how the data packages look when they are sent between the Database, the Backend, and the Frontend.
-* **Interfaces:** Define the exact function names, inputs, and outputs for the core logic and API.
+* **Interfaces:** Define the exact function names, inputs, and outputs for the service layer.
 * **Database:** Design the ER-Diagram and define the database entities.
  
 ### Phase 2: Independent Implementation (Role-Based)
@@ -32,10 +32,10 @@ Using the defined contracts, each team member implements their layer independent
   * Implement CRUD operations (Create, Read, Update, Delete) so the rest of the system can interact with the database.
   * *Independence:* Test database operations locally using basic Python scripts to insert and retrieve dummy data.
  
-#### 👤 Benjamin (@benjyros) + Oltian (@okadriu): API, Business Logic & AI
-**Responsibility:** System intelligence, AI integration, and the service layer. Benjy owns general logic and any API endpoints; Oltian owns AI/CV matching.
+#### 👤 Benjamin (@benjyros) + Oltian (@okadriu): Business Logic & AI
+**Responsibility:** System intelligence, AI integration, and the service layer. Benjamin owns general logic; Oltian owns AI/CV matching.
 * **Tasks:**
-  * Implement the service layer and any API endpoints needed.
+  * Implement the service layer (called directly by NiceGUI pages — no HTTP).
   * Build the core business logic that takes the CV text, communicates with the AI, and calculates the Match Score.
   * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the logic without waiting for the real database to be finished.
  
@@ -48,7 +48,7 @@ Using the defined contracts, each team member implements their layer independent
  
 ### Phase 3: Project Integration
 The team connects the independently developed layers:
-* Andrea replaces UI mock data with direct calls to Benjamin's API logic.
+* Andrea replaces UI mock data with direct calls to Benjamin's service layer.
 * Benjamin replaces the Mock DB lists with direct calls to Oltian's database operations.
 * The real AI API calls are activated and tested end-to-end.
  
