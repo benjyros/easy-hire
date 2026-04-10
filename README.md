@@ -14,6 +14,7 @@ AI-powered CV screening that ranks candidates by match score so HR teams spend l
 - [Problem](#-problem)
 - [Scenario](#-scenario)
 - [Architecture](#️-architecture)
+- [Bootstrap Example](#-bootstrap-example)
 - [Project Structure](#-project-structure)
 - [App Flow](#-app-flow)
 - [Database Overview](#️-database-overview)
@@ -56,15 +57,12 @@ Three-tier layered architecture:
 ```
 easy-hire/
 ├── src/easyhire/
-│   ├── core/               # Config & settings
-│   ├── api/
-│   │   ├── routes/         # API route handlers
-│   │   ├── schemas/        # Input/output data models
-│   │   └── dependencies/   # Dependency injection
-│   ├── services/           # Business logic & AI integration
+│   ├── core/               # Config, password hashing, session-state helpers
+│   ├── services/           # Business logic examples
 │   ├── db/
 │   │   ├── models/         # SQLModel table models
-│   │   └── repositories/   # CRUD data access layer
+│   │   ├── repositories/   # CRUD data access layer
+│   │   └── session.py      # Engine + session helpers
 │   └── ui/
 │       ├── pages/          # NiceGUI page definitions
 │       ├── components/     # Reusable UI components
@@ -162,13 +160,7 @@ pip install -r requirements.txt
 
 ### Run locally
 
-API only:
-
-```bash
-uvicorn easyhire.main:app --reload --app-dir src
-```
-
-API + NiceGUI frontend:
+NiceGUI bootstrap app:
 
 ```bash
 uvicorn easyhire.ui_app:app --reload --app-dir src
@@ -181,6 +173,8 @@ export EASYHIRE_UI_MOUNT_PATH="/"
 export EASYHIRE_UI_STORAGE_SECRET="replace-me-in-production"
 export EASYHIRE_UI_SHOW_WELCOME_MESSAGE="false"
 ```
+
+If `EASYHIRE_UI_STORAGE_SECRET` is not set, the bootstrap uses a local development default so `app.storage.user` works out of the box.
 
 ### Daily workflow
 
@@ -234,6 +228,7 @@ Single test file:
 
 ```bash
 pytest tests/unit/test_candidate_model.py
+pytest tests/unit/test_security.py
 pytest tests/integration/test_app_bootstrap.py
 ```
 
@@ -245,7 +240,7 @@ pytest tests/integration/test_app_bootstrap.py
 Pure Python — no JS build step. The whole team can contribute to the frontend without learning a separate framework.
 
 **Q: Does the project use FastAPI directly?**
-NiceGUI is built on top of FastAPI and already runs inside a FastAPI application in this project. We keep a small FastAPI layer for application bootstrap and the health check endpoint, while the NiceGUI pages call Python services directly without a separate REST API for the core UI flow.
+NiceGUI is built on top of FastAPI and already runs inside a FastAPI application in this project. We keep a small FastAPI layer for application startup and lifespan handling, while the NiceGUI pages call Python services directly without a separate REST API for the bootstrap flow.
 
 **Q: Why SQLite?**
 Simplicity for a student project. Render supports it with ephemeral storage, which is accepted for this use case.
