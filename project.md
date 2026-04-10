@@ -5,7 +5,7 @@ A browser-based web application for HR departments. Applicants submit their deta
  
 ## 2. Tech Stack
 * **Frontend:** NiceGUI (Python-based UI rendered in the browser)
-* **API & Logic:** FastAPI (REST Endpoints) & Python Service Classes
+* **Logic:** Python Service Classes — NiceGUI pages call these directly server-side (no HTTP layer between UI and services)
 * **Database:** SQLite with SQLAlchemy (ORM)
 * **AI Integration:** OpenAI API (or local LLM prompt engineering)
 * **Hosting:** Render (Web Service using SQLite; ephemeral storage upon restart is accepted)
@@ -18,13 +18,13 @@ A browser-based web application for HR departments. Applicants submit their deta
 Before any implementation begins, the team defines the system boundaries to allow independent coding:
 * **UI/UX:** Define wireframes and Use Cases for the Frontend.
 * **Data Contracts:** Define how the data packages look when they are sent between the Database, the Backend, and the Frontend.
-* **Interfaces:** Define the exact function names, inputs, and outputs for the core logic and API.
+* **Interfaces:** Define the exact function names, inputs, and outputs for the service layer.
 * **Database:** Design the ER-Diagram and define the database entities.
  
 ### Phase 2: Independent Implementation (Role-Based)
 Using the defined contracts, each team member implements their layer independently using Mock Data (dummy data).
  
-#### 👤 Person A: Database & Data Layer
+#### 👤 Oltian (@okadriu): Database & Data Layer
 **Responsibility:** Data persistence, database modeling, and data integrity.
 * **Tasks:**
   * Set up the SQLite database engine using SQLAlchemy.
@@ -32,14 +32,14 @@ Using the defined contracts, each team member implements their layer independent
   * Implement CRUD operations (Create, Read, Update, Delete) so the rest of the system can interact with the database.
   * *Independence:* Test database operations locally using basic Python scripts to insert and retrieve dummy data.
  
-#### 👤 Person B: API, Business Logic & AI
-**Responsibility:** System intelligence, AI integration, and the REST API.
+#### 👤 Benjamin (@benjyros) + Oltian (@okadriu): Business Logic & AI
+**Responsibility:** System intelligence, AI integration, and the service layer. Benjamin owns general logic; Oltian owns AI/CV matching.
 * **Tasks:**
-  * Implement the REST API endpoints using FastAPI.
+  * Implement the service layer (called directly by NiceGUI pages — no HTTP).
   * Build the core business logic that takes the CV text, communicates with the AI, and calculates the Match Score.
-  * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the API logic (e.g., via Postman), without waiting for the real database to be finished.
+  * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the logic without waiting for the real database to be finished.
  
-#### 👤 Person C: Frontend & User Interface
+#### 👤 Andrea (@andrea-materazzo): Frontend & User Interface
 **Responsibility:** User Experience (UX), visual presentation, and user interaction.
 * **Tasks:**
   * Build the browser-based UI using NiceGUI, including input forms for applicants and the data dashboard for HR managers.
@@ -48,8 +48,8 @@ Using the defined contracts, each team member implements their layer independent
  
 ### Phase 3: Project Integration
 The team connects the independently developed layers:
-* Person C replaces UI mock data with direct calls to Person B's logic.
-* Person B replaces the Mock DB lists with direct calls to Person A's database operations.
+* Andrea replaces UI mock data with direct calls to Benjamin's service layer.
+* Benjamin replaces the Mock DB lists with direct calls to Oltian's database operations.
 * The real AI API calls are activated and tested end-to-end.
  
 ### Phase 4: Testing, QA & Deployment
@@ -60,4 +60,4 @@ The team connects the independently developed layers:
 
 ---
 
-Note: This file is not final, so you can give us feedback and help us improve it.
+> **Note on FastAPI:** NiceGUI is built on FastAPI and brings it in as a dependency automatically. Because NiceGUI renders server-side and calls Python service functions directly, a separate FastAPI REST layer is largely redundant. We may add dedicated endpoints for specific cases (e.g. health check, future integrations), but this is not yet fully defined. **Pending confirmation with the course instructors** — the guidelines list FastAPI as a requirement, and our position is that NiceGUI already satisfies this since it runs on top of FastAPI.
