@@ -81,8 +81,8 @@ def score_cv(self, cv_text: str, job_description: str) -> int: ...
 
 ### Notes
 
-- In Phase 2: returns a mock/random score (no real API key needed)
-- In Phase 3: calls OpenAI Chat API and parses response
+- Initially returns a mock/random score (no real API key needed)
+- Later can call the OpenAI Chat API and parse the response
 - Always returns an integer in range `0–100`
 - Called by `ApplicationService.submit()` — not called directly from UI
 

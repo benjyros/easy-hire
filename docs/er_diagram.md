@@ -1,6 +1,6 @@
 # EasyHire ER Diagram
 
-This document captures the agreed Phase 1 target domain model for EasyHire.
+This document captures the agreed target domain model for EasyHire.
 
 ## Scope
 
@@ -17,7 +17,7 @@ This document captures the agreed Phase 1 target domain model for EasyHire.
 ## Important modeling note
 
 The current bootstrap model in `src/easyhire/db/models/candidate.py` still contains a provisional `match_score` field.
-For the Phase 1 target model, the score belongs on `Application`, because scoring is specific to a candidate applying for a particular job posting.
+For the target model, the score belongs on `Application`, because scoring is specific to a candidate applying for a particular job posting.
 
 ## Mermaid source
 

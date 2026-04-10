@@ -91,7 +91,7 @@ easy-hire/
 
 ## 🗄️ Database Overview
 
-Planned table structure — finalised in Phase 1 ER diagram:
+Planned table structure — finalised in the ER diagram:
 
 | Table | Key Fields | Relations |
 |---|---|---|
@@ -126,7 +126,7 @@ Planned table structure — finalised in Phase 1 ER diagram:
 
 ## 📖 User Stories
 
-> Coming in Phase 1 — issue #11
+> Tracked in issue #11.
 
 ---
 
@@ -208,7 +208,7 @@ Someone may have updated dependencies or changed behavior.
 
 ### Deployed at
 
-Render — URL added in Phase 4.
+Render — URL added once deployment is live.
 
 ---
 
@@ -235,7 +235,7 @@ Pure Python — no JS build step. The whole team can contribute to the frontend 
 **Q: Does the project use FastAPI directly?**
 NiceGUI is built on top of FastAPI and brings it in as a dependency automatically. Since NiceGUI handles server-side rendering and calls Python logic directly, adding a separate FastAPI REST layer on top would be redundant for most use cases — the UI can call service functions without going through HTTP. We may introduce dedicated FastAPI endpoints for specific cases (e.g. the health check), but this is not yet fully defined and is being confirmed with the course instructors.
 
-> **Note (pending instructor confirmation):** The course guidelines list FastAPI as a requirement. Our position is that NiceGUI already satisfies this requirement since it is built on FastAPI. This will be clarified with the instructors before Phase 2 begins.
+> **Note (pending instructor confirmation):** The course guidelines list FastAPI as a requirement. Our position is that NiceGUI already satisfies this requirement since it is built on FastAPI. This will be clarified with the instructors.
 
 **Q: Why SQLite?**
 Simplicity for a student project. Render supports it with ephemeral storage, which is accepted for this use case.
