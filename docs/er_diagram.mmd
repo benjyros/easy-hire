@@ -1,0 +1,26 @@
+erDiagram
+    CANDIDATE {
+        int id PK
+        string full_name
+        string email UK
+    }
+
+    JOB_POSTING {
+        int id PK
+        string title
+        text description
+        datetime created_at
+    }
+
+    APPLICATION {
+        int id PK
+        int candidate_id FK
+        int job_posting_id FK
+        text cv_text
+        int match_score
+        string status
+        datetime created_at
+    }
+
+    CANDIDATE ||--o{ APPLICATION : submits
+    JOB_POSTING ||--o{ APPLICATION : receives
