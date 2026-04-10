@@ -245,9 +245,7 @@ pytest tests/integration/test_app_bootstrap.py
 Pure Python — no JS build step. The whole team can contribute to the frontend without learning a separate framework.
 
 **Q: Does the project use FastAPI directly?**
-NiceGUI is built on top of FastAPI and brings it in as a dependency automatically. Since NiceGUI handles server-side rendering and calls Python logic directly, adding a separate FastAPI REST layer on top would be redundant for most use cases — the UI can call service functions without going through HTTP. We may introduce dedicated FastAPI endpoints for specific cases (e.g. the health check), but this is not yet fully defined and is being confirmed with the course instructors.
-
-> **Note (pending instructor confirmation):** The course guidelines list FastAPI as a requirement. Our position is that NiceGUI already satisfies this requirement since it is built on FastAPI. This will be clarified with the instructors.
+NiceGUI is built on top of FastAPI and already runs inside a FastAPI application in this project. We keep a small FastAPI layer for application bootstrap and the health check endpoint, while the NiceGUI pages call Python services directly without a separate REST API for the core UI flow.
 
 **Q: Why SQLite?**
 Simplicity for a student project. Render supports it with ephemeral storage, which is accepted for this use case.
