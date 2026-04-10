@@ -8,7 +8,7 @@ Authenticated identity should be resolved server-side. Client-facing DTOs should
 
 Uploaded resume PDFs should be stored as local files, for example under `data/uploads/`. The database should store the file metadata and extracted text on the application record. The matching logic should operate on extracted text, not on raw PDF bytes.
 
-For NiceGUI session handling, `app.storage.user` is a good fit for this project scope. It is persisted on the server, keyed by the browser session, shared across browser tabs, and requires a configured `storage_secret`. Store only stable auth facts there, for example `user_account_id`, `role`, and optionally `candidate_id`.
+For NiceGUI session handling, `app.storage.user` is a good fit for this project scope. It is persisted on the server, keyed by the browser session, shared across browser tabs, and requires a configured `storage_secret`. Store only stable auth facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Derive the logged-in state from the presence of `user_account_id` instead of storing a separate `is_authenticated` flag.
 
 ---
 

@@ -253,8 +253,8 @@ Simplicity for a student project. Render supports it with ephemeral storage, whi
 **Q: Is `app.storage.user` a good choice for login state in NiceGUI?**
 Yes, for this project scope. NiceGUI documents `app.storage.user` as server-persisted user storage identified via the browser session cookie and shared across browser tabs. It requires a `storage_secret`, which the current app bootstrap already supports. Store only stable session facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Do not store a separate `is_authenticated` flag when it can be derived from the presence of a logged-in user.
 
-**Q: Should we use Passlib?**
-Current FastAPI documentation recommends `pwdlib` with recommended settings such as Argon2 for new password hashing. Passlib is still useful mainly for legacy-hash compatibility, but it is not the strongest default choice for a new student project.
+**Q: Why `pwdlib` instead of `passlib`?**
+Current FastAPI documentation recommends `pwdlib` with recommended settings such as Argon2 for new password hashing. `passlib` is still useful mainly for legacy-hash compatibility, but it is not the preferred default choice for a new student project without legacy passwords.
 
 **Q: How does the AI scoring work?**
 The uploaded resume PDF is stored in a local upload folder, its text is extracted, and the extracted resume text plus the job description are sent to the OpenAI Chat API. The response is parsed to extract a numeric match score (0–100).
