@@ -2,7 +2,7 @@
 
 NiceGUI pages call service classes directly — there is no HTTP layer between the UI and the business logic. This document defines the method signatures and data shapes each service exposes.
 
-All input and output types are data models defined in `src/easyhire/api/schemas/` (see `docs/dto-contracts.md`). With the planned stack, these should be Pydantic-compatible models and can be implemented with SQLModel or separate DTO classes where appropriate.
+All input and output types are data models defined in `src/easyhire/api/schemas/`. With the planned stack, these should be Pydantic-compatible models and can be implemented with SQLModel or separate DTO classes where appropriate.
 
 Authenticated identity should be resolved server-side. Client-facing DTOs should not carry ownership fields such as `created_by_user_account_id` or `candidate_id` when those values can be derived from the current session.
 
