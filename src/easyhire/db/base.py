@@ -1,5 +1,5 @@
-from sqlalchemy.orm import DeclarativeBase
+from sqlmodel import SQLModel
 
 
-class Base(DeclarativeBase):
-    """Base class for SQLAlchemy models."""
+class AppModel(SQLModel):
+    """Base class for shared SQLModel data models."""

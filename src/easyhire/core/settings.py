@@ -10,7 +10,7 @@ class AppSettings:
     app_title: str
     app_version: str
     ui_mount_path: str
-    ui_storage_secret: str | None
+    ui_storage_secret: str
     ui_show_welcome_message: bool
 
 
@@ -35,7 +35,10 @@ def load_settings() -> AppSettings:
     app_title = os.getenv("EASYHIRE_APP_TITLE", "EasyHire").strip() or "EasyHire"
     app_version = os.getenv("EASYHIRE_APP_VERSION", "0.1.0").strip() or "0.1.0"
     ui_mount_path = os.getenv("EASYHIRE_UI_MOUNT_PATH", "/").strip() or "/"
-    ui_storage_secret = os.getenv("EASYHIRE_UI_STORAGE_SECRET")
+    ui_storage_secret = (
+        os.getenv("EASYHIRE_UI_STORAGE_SECRET", "easyhire-dev-storage-secret").strip()
+        or "easyhire-dev-storage-secret"
+    )
     ui_show_welcome_message = _read_bool_env(
         "EASYHIRE_UI_SHOW_WELCOME_MESSAGE",
         default=False,
