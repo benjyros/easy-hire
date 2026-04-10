@@ -1,6 +1,6 @@
 # EasyHire – Smart Recruiting Platform
 
-AI-powered CV screening that ranks applicants by match score so HR teams spend less time on manual review.
+AI-powered CV screening that ranks candidates by match score so HR teams spend less time on manual review.
 
 ![Status](https://img.shields.io/badge/status-Phase%201%20–%20Planning%20%26%20Contracts-blue)
 
@@ -29,13 +29,13 @@ AI-powered CV screening that ranks applicants by match score so HR teams spend l
 
 ## 🧩 Problem
 
-Small-to-medium HR teams receive dozens or hundreds of CVs per open position. Manually reading every CV, comparing qualifications against job requirements, and ranking candidates is time-consuming, error-prone, and inconsistent across reviewers. There is no standardized, automated way to pre-screen applicants before the human interview stage.
+Small-to-medium HR teams receive dozens or hundreds of CVs per open position. Manually reading every CV, comparing qualifications against job requirements, and ranking candidates is time-consuming, error-prone, and inconsistent across reviewers. There is no standardized, automated way to pre-screen candidates before the human interview stage.
 
 ---
 
 ## 💡 Scenario
 
-EasyHire solves the **initial screening bottleneck**. A recruiter creates a job posting with specific requirements. Applicants submit their information through a public-facing form and paste their CV text. The system sends the CV content to an AI service alongside the job requirements and receives a structured Match Score. HR managers then log in to a dashboard where all applicants are ranked by score, filterable by job posting, and can be moved through a simple pipeline (New → Reviewed → Interview → Rejected).
+EasyHire solves the **initial screening bottleneck**. An HR manager creates a job posting with specific requirements. Candidates can browse public job postings, log in, and submit a tailored application with a resume PDF plus additional text fields. The system extracts text from the uploaded PDF, sends that content to an AI service alongside the job requirements, and receives a structured Match Score. HR managers log in to a dashboard where all candidates are ranked by score, filterable by job posting, and moved through a structured recruitment workflow.
 
 ---
 
@@ -47,7 +47,7 @@ Three-tier layered architecture:
 |---|---|---|
 | **Presentation** | NiceGUI | Python UI rendered server-side via Vue.js/Quasar — no JS needed |
 | **Application** | Python services | Business logic, AI integration |
-| **Persistence** | SQLAlchemy 2.0 + SQLite | ORM models, repository pattern, Alembic migrations |
+| **Persistence** | SQLModel + SQLite | ORM/data models, repository pattern, Alembic migrations |
 
 ---
 
@@ -59,11 +59,11 @@ easy-hire/
 │   ├── core/               # Config & settings
 │   ├── api/
 │   │   ├── routes/         # API route handlers
-│   │   ├── schemas/        # Pydantic request/response models
+│   │   ├── schemas/        # Input/output data models
 │   │   └── dependencies/   # Dependency injection
 │   ├── services/           # Business logic & AI integration
 │   ├── db/
-│   │   ├── models/         # SQLAlchemy ORM models
+│   │   ├── models/         # SQLModel table models
 │   │   └── repositories/   # CRUD data access layer
 │   └── ui/
 │       ├── pages/          # NiceGUI page definitions
@@ -81,11 +81,11 @@ easy-hire/
 ## 🔄 App Flow
 
 1. HR creates a job posting with requirements
-2. Applicant submits name, email, selects a posting, and pastes their CV text
-3. Service sends the CV + job description to OpenAI
+2. Candidate logs in, selects a posting, uploads a resume PDF, and fills in the remaining required fields
+3. Service stores the uploaded PDF in a local upload folder, extracts text, and sends the extracted resume text plus job description to OpenAI
 4. Match Score (0–100) is stored on the Application record
-5. HR dashboard shows applicants ranked by score
-6. HR moves candidates through the pipeline: New → Reviewed → Interview → Rejected
+5. HR dashboard shows candidates ranked by score
+6. HR moves applications through the workflow: Submitted → Reviewed → Shortlisted → Interview → Rejected or Hired
 
 ---
 
@@ -95,9 +95,20 @@ Planned table structure — finalised in the ER diagram:
 
 | Table | Key Fields | Relations |
 |---|---|---|
-| `candidates` | id, full_name, email | — |
-| `job_postings` | id, title, description, created_at | — |
-| `applications` | id, candidate_id, job_posting_id, cv_text, match_score, status, created_at | → candidates, → job_postings |
+| `user_accounts` | id, email, password_hash, role, is_active, created_at, updated_at | → candidates, → job_postings |
+| `candidates` | id, user_account_id, full_name, phone, linkedin_url, created_at, updated_at | → user_accounts |
+| `job_postings` | id, created_by_user_account_id, title, department, location, location_type, employment_type, salary_min, salary_max, currency, status, published_at | → user_accounts |
+| `applications` | id, candidate_id, job_posting_id, resume_original_filename, resume_storage_path, resume_mime_type, resume_uploaded_at, resume_extracted_text, additional_info_text, match_score, status, submitted_at, updated_at | → candidates, → job_postings |
+
+Recommended constraints and behavior:
+
+- Authentication data lives in `user_accounts`; candidate profile data lives in `candidates`.
+- One candidate should not be able to apply to the same job posting twice.
+- `match_score` belongs on `applications`, not on `candidates`.
+- Resume PDFs should be stored as local files, for example under `data/uploads/`; SQLite should keep only the path, metadata, and extracted text.
+- Ownership and identity fields should come from the authenticated session on the server, not from client-submitted IDs.
+- Job postings should usually be closed or archived instead of hard-deleted once applications exist.
+- Internal terminology should stay consistent: `user_account`, `candidate`, `hr_manager`, `job_posting`, `application`.
 
 ---
 
@@ -106,7 +117,8 @@ Planned table structure — finalised in the ER diagram:
 | Library | Purpose |
 |---|---|
 | NiceGUI | Browser UI in pure Python, no JS needed (built on FastAPI) |
-| SQLAlchemy 2.0 | ORM — Python classes mapped to DB tables |
+| SQLModel | ORM/data models built on SQLAlchemy and Pydantic |
+| pwdlib | Password hashing with current recommended defaults such as Argon2 |
 | Alembic | DB migrations — schema version control |
 | OpenAI | AI API — CV-to-job matching and scoring |
 | pytest | Testing — unit and integration test runner |
@@ -240,8 +252,14 @@ NiceGUI is built on top of FastAPI and brings it in as a dependency automaticall
 **Q: Why SQLite?**
 Simplicity for a student project. Render supports it with ephemeral storage, which is accepted for this use case.
 
+**Q: Is `app.storage.user` a good choice for login state in NiceGUI?**
+Yes, for this project scope. NiceGUI documents `app.storage.user` as server-persisted user storage identified via the browser session cookie and shared across browser tabs. It requires a `storage_secret`, which the current app bootstrap already supports. Store only stable session facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Do not store a separate `is_authenticated` flag when it can be derived from the presence of a logged-in user.
+
+**Q: Should we use Passlib?**
+Current FastAPI documentation recommends `pwdlib` with recommended settings such as Argon2 for new password hashing. Passlib is still useful mainly for legacy-hash compatibility, but it is not the strongest default choice for a new student project.
+
 **Q: How does the AI scoring work?**
-CV text and the job description are sent to the OpenAI Chat API. The response is parsed to extract a numeric match score (0–100).
+The uploaded resume PDF is stored in a local upload folder, its text is extracted, and the extracted resume text plus the job description are sent to the OpenAI Chat API. The response is parsed to extract a numeric match score (0–100).
 
 ---
 

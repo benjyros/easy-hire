@@ -1,26 +1,62 @@
 erDiagram
+    USER_ACCOUNT {
+        int id PK
+        string email UK
+        string password_hash
+        string role
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+
     CANDIDATE {
         int id PK
+        int user_account_id FK
         string full_name
-        string email UK
+        string phone
+        string linkedin_url
+        datetime created_at
+        datetime updated_at
     }
 
     JOB_POSTING {
         int id PK
+        int created_by_user_account_id FK
         string title
+        string department
+        string location
+        string location_type
+        string employment_type
         text description
+        text requirements_text
+        text responsibilities_text
+        text nice_to_have_text
+        decimal salary_min
+        decimal salary_max
+        string currency
+        string status
+        datetime published_at
         datetime created_at
+        datetime updated_at
     }
 
     APPLICATION {
         int id PK
         int candidate_id FK
         int job_posting_id FK
-        text cv_text
+        string resume_original_filename
+        string resume_storage_path
+        string resume_mime_type
+        datetime resume_uploaded_at
+        text resume_extracted_text
+        text additional_info_text
         int match_score
         string status
-        datetime created_at
+        datetime submitted_at
+        datetime updated_at
     }
 
+    USER_ACCOUNT ||--o| CANDIDATE : owns_profile
+    USER_ACCOUNT ||--o{ JOB_POSTING : creates
     CANDIDATE ||--o{ APPLICATION : submits
     JOB_POSTING ||--o{ APPLICATION : receives

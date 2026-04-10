@@ -1,12 +1,14 @@
 # Project: Smart Recruiting Platform ("EasyHire")
  
 ## 1. Vision & Overview
-A browser-based web application for HR departments. Applicants submit their details and upload a CV. An AI service automatically analyzes the CV text, compares it against job requirements, and calculates a "Match Score". HR managers use a dashboard to view and filter candidates based on this AI-generated score, drastically reducing manual screening time.
+A browser-based web application for HR departments. Candidates can browse open positions, log in, and submit applications with a resume PDF and additional form data. The uploaded PDF is stored locally, an AI service extracts text from it, compares that text against job requirements, and calculates a "Match Score". HR managers use a dashboard to manage job postings and review candidates based on this AI-generated score.
  
 ## 2. Tech Stack
 * **Frontend:** NiceGUI (Python-based UI rendered in the browser)
 * **Logic:** Python Service Classes — NiceGUI pages call these directly server-side (no HTTP layer between UI and services)
-* **Database:** SQLite with SQLAlchemy (ORM)
+* **Database:** SQLite with SQLModel (built on SQLAlchemy and Pydantic)
+* **Authentication state:** NiceGUI `app.storage.user` with `storage_secret`
+* **Password hashing:** `pwdlib` with recommended defaults
 * **AI Integration:** OpenAI API (or local LLM prompt engineering)
 * **Hosting:** Render (Web Service using SQLite; ephemeral storage upon restart is accepted)
  
@@ -27,8 +29,8 @@ Using the defined contracts, each team member implements their layer independent
 #### 👤 Oltian (@okadriu): Database & Data Layer
 **Responsibility:** Data persistence, database modeling, and data integrity.
 * **Tasks:**
-  * Set up the SQLite database engine using SQLAlchemy.
-  * Write the ORM classes that map Python objects to database tables.
+  * Set up the SQLite database engine using SQLModel.
+  * Write the table/data models that map Python objects to database tables.
   * Implement CRUD operations (Create, Read, Update, Delete) so the rest of the system can interact with the database.
   * *Independence:* Test database operations locally using basic Python scripts to insert and retrieve dummy data.
  
@@ -36,13 +38,13 @@ Using the defined contracts, each team member implements their layer independent
 **Responsibility:** System intelligence, AI integration, and the service layer. Benjamin owns general logic; Oltian owns AI/CV matching.
 * **Tasks:**
   * Implement the service layer (called directly by NiceGUI pages — no HTTP).
-  * Build the core business logic that takes the CV text, communicates with the AI, and calculates the Match Score.
+  * Build the core business logic that stores uploaded resume PDFs locally, extracts text, communicates with the AI, and calculates the Match Score.
   * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the logic without waiting for the real database to be finished.
  
 #### 👤 Andrea (@andrea-materazzo): Frontend & User Interface
 **Responsibility:** User Experience (UX), visual presentation, and user interaction.
 * **Tasks:**
-  * Build the browser-based UI using NiceGUI, including input forms for applicants and the data dashboard for HR managers.
+  * Build the browser-based UI using NiceGUI, including input forms for candidates and the data dashboard for HR managers.
   * Ensure the UI state and components handle user inputs correctly.
   * *Independence:* Populate the UI tables and test interactions using hardcoded Sample Data (dummy candidates) without waiting for the backend logic to be completed.
  
