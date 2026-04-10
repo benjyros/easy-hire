@@ -1,0 +1,361 @@
+:root {
+  --font-plus-jakarta: 'Plus Jakarta Sans', sans-serif;
+  --font-inter: 'Inter', sans-serif;
+  --font-jetbrains-mono: 'JetBrains Mono', monospace;
+  --eh-primary: #0d9488;
+  --eh-primary-hover: #0f766e;
+  --eh-primary-foreground: #ffffff;
+  --eh-background: #fafbfc;
+  --eh-foreground: #0f172a;
+  --eh-card: #ffffff;
+  --eh-card-foreground: #0f172a;
+  --eh-secondary: #f1f5f9;
+  --eh-secondary-hover: #e2e8f0;
+  --eh-muted: #f1f5f9;
+  --eh-muted-foreground: #64748b;
+  --eh-accent: #f59e0b;
+  --eh-destructive: #ef4444;
+  --eh-destructive-hover: #dc2626;
+  --eh-success: #10b981;
+  --eh-border: #e2e8f0;
+  --eh-ring: rgba(13, 148, 136, 0.2);
+  --eh-radius: 8px;
+  --eh-radius-card: 12px;
+  --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.dark {
+  --eh-primary: #2dd4bf;
+  --eh-primary-hover: #14b8a6;
+  --eh-primary-foreground: #0f172a;
+  --eh-background: #0f172a;
+  --eh-foreground: #f1f5f9;
+  --eh-card: #1e293b;
+  --eh-card-foreground: #f1f5f9;
+  --eh-secondary: #334155;
+  --eh-secondary-hover: #475569;
+  --eh-muted: #334155;
+  --eh-muted-foreground: #94a3b8;
+  --eh-accent: #fbbf24;
+  --eh-destructive: #dc2626;
+  --eh-destructive-hover: #b91c1c;
+  --eh-success: #34d399;
+  --eh-border: #334155;
+  --eh-ring: rgba(45, 212, 191, 0.24);
+  --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.24);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--eh-background);
+  color: var(--eh-foreground);
+  font-family: var(--font-inter);
+}
+
+body {
+  line-height: 1.625;
+}
+
+a {
+  color: var(--eh-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--eh-primary-hover);
+}
+
+h1,
+.eh-h1,
+h2,
+.eh-h2,
+h3,
+.eh-h3,
+h4,
+.eh-h4 {
+  margin: 0;
+  font-family: var(--font-plus-jakarta);
+  color: var(--eh-foreground);
+}
+
+h1,
+.eh-h1 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+h2,
+.eh-h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+h3,
+.eh-h3 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+h4,
+.eh-h4 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.eh-body-lg,
+.eh-body,
+.eh-body-sm,
+.eh-caption {
+  margin: 0;
+  font-family: var(--font-inter);
+}
+
+.eh-body-lg {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.eh-body {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.eh-body-sm {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.eh-caption {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.eh-text-muted {
+  color: var(--eh-muted-foreground);
+}
+
+.eh-code,
+code,
+pre {
+  font-family: var(--font-jetbrains-mono);
+}
+
+.eh-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--eh-border);
+  border-radius: 6px;
+  background: var(--eh-muted);
+  color: var(--eh-card-foreground);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.eh-page-shell {
+  width: min(100%, 1024px);
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  gap: 32px;
+}
+
+.eh-section {
+  width: 100%;
+  gap: 16px;
+}
+
+.eh-stack-sm {
+  gap: 8px;
+}
+
+.eh-stack-md {
+  gap: 12px;
+}
+
+.eh-stack-lg {
+  gap: 16px;
+}
+
+.eh-card {
+  width: 100%;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  color: var(--eh-card-foreground);
+  padding: 16px;
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-surface-muted {
+  background: var(--eh-muted);
+}
+
+.eh-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--eh-border);
+}
+
+.eh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--eh-radius);
+  font-family: var(--font-inter);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.eh-btn:hover {
+  transform: translateY(-1px);
+}
+
+.eh-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--eh-ring);
+}
+
+.eh-btn-primary {
+  background: var(--eh-primary);
+  color: var(--eh-primary-foreground);
+}
+
+.eh-btn-primary:hover {
+  background: var(--eh-primary-hover);
+}
+
+.eh-btn-secondary {
+  background: var(--eh-secondary);
+  border-color: var(--eh-border);
+  color: var(--eh-foreground);
+}
+
+.eh-btn-secondary:hover {
+  background: var(--eh-secondary-hover);
+}
+
+.eh-btn-outline {
+  background: transparent;
+  border-color: var(--eh-border);
+  color: var(--eh-foreground);
+}
+
+.eh-btn-outline:hover {
+  background: var(--eh-muted);
+}
+
+.eh-btn-ghost {
+  background: transparent;
+  color: var(--eh-foreground);
+}
+
+.eh-btn-ghost:hover {
+  background: var(--eh-muted);
+}
+
+.eh-btn-destructive {
+  background: var(--eh-destructive);
+  color: var(--eh-primary-foreground);
+}
+
+.eh-btn-destructive:hover {
+  background: var(--eh-destructive-hover);
+}
+
+.eh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: var(--font-inter);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.eh-badge-primary {
+  background: rgba(13, 148, 136, 0.1);
+  color: var(--eh-primary);
+}
+
+.eh-badge-secondary {
+  background: var(--eh-secondary);
+  color: var(--eh-foreground);
+}
+
+.eh-badge-success {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--eh-success);
+}
+
+.eh-badge-destructive {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--eh-destructive);
+}
+
+.eh-input .q-field__control,
+.eh-input .q-field__native,
+.eh-input input,
+.eh-input textarea {
+  border-color: var(--eh-border);
+  color: var(--eh-foreground);
+}
+
+.eh-input .q-field__control {
+  min-height: 44px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
+  background: var(--eh-card);
+  box-shadow: none;
+}
+
+.eh-input.q-field--focused .q-field__control,
+.eh-input .q-field__control:focus-within {
+  border-color: var(--eh-primary);
+  box-shadow: 0 0 0 3px var(--eh-ring);
+}
+
+.eh-input .q-placeholder,
+.eh-input input::placeholder,
+.eh-input textarea::placeholder {
+  color: var(--eh-muted-foreground);
+  opacity: 1;
+}
+
+.eh-list-item {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
+  background: var(--eh-muted);
+  color: var(--eh-card-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .eh-page-shell {
+    padding: 24px 24px 48px;
+  }
+}
