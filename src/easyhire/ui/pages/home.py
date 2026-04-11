@@ -9,7 +9,7 @@ from easyhire.core.session_state import (
     set_authenticated_user,
 )
 from easyhire.services.candidate_service import CandidateService
-from easyhire.ui.components import action_button
+from easyhire.ui.components import action_button, notify
 from easyhire.ui.theme import apply_theme
 
 _is_home_page_registered = False
@@ -67,7 +67,11 @@ def register_home_page() -> None:
 
         def add_demo_candidate() -> None:
             candidate = _candidate_service.add_demo_candidate()
-            ui.notify(f"Saved {candidate.full_name} to SQLite.")
+            notify(
+                f"Saved {candidate.full_name} to SQLite.",
+                kind="positive",
+                caption="Candidate record was added to the local bootstrap database.",
+            )
             refresh_candidate_list()
 
         def simulate_candidate_login() -> None:
@@ -79,13 +83,21 @@ def register_home_page() -> None:
                 role="candidate",
                 candidate_id=candidate.id,
             )
-            ui.notify("Stored a demo login in app.storage.user.")
+            notify(
+                "Stored a demo login in app.storage.user.",
+                kind="info",
+                caption="The session now contains user_account_id, role, and candidate_id.",
+            )
             refresh_candidate_list()
             refresh_session_display()
 
         def clear_session() -> None:
             clear_authenticated_user()
-            ui.notify("Cleared app.storage.user.")
+            notify(
+                "Cleared app.storage.user.",
+                kind="warning",
+                caption="The browser session no longer contains an authenticated user.",
+            )
             refresh_session_display()
 
         with ui.column().classes("eh-page-shell"):

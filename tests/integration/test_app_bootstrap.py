@@ -22,7 +22,8 @@ def test_ui_app_exposes_bootstrap_page(monkeypatch: pytest.MonkeyPatch) -> None:
         assert "EasyHire Bootstrap" in home_response.text
         assert "Add demo candidate" in home_response.text
         assert "eh-page-shell" in home_response.text
-        assert "eh-btn-primary" in home_response.text
+        assert "btn-primary" in home_response.text
+        assert 'style type="text/tailwindcss"' in home_response.text
         assert "Plus+Jakarta+Sans" in home_response.text
         assert client.get("/api/health").status_code == 404
 

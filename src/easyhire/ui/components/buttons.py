@@ -6,11 +6,11 @@ from nicegui import ui
 ButtonVariant = Literal["primary", "secondary", "outline", "ghost", "destructive"]
 
 _BUTTON_VARIANT_CLASSES: dict[ButtonVariant, str] = {
-    "primary": "eh-btn-primary",
-    "secondary": "eh-btn-secondary",
-    "outline": "eh-btn-outline",
-    "ghost": "eh-btn-ghost",
-    "destructive": "eh-btn-destructive",
+    "primary": "btn-primary",
+    "secondary": "btn-secondary",
+    "outline": "btn-outline",
+    "ghost": "btn-ghost",
+    "destructive": "btn-destructive",
 }
 
 
@@ -21,9 +21,10 @@ def action_button(
     on_click: Callable[..., Any] | None = None,
     icon: str | None = None,
 ):
-    """Create a button with the shared EasyHire brand variants."""
+    """Create a brand-aligned button with semantic variants."""
 
-    button = ui.button(label, on_click=on_click, icon=icon)
-    button.props("no-caps unelevated")
-    button.classes(f"eh-btn {_BUTTON_VARIANT_CLASSES[variant]}")
+    # NiceGUI defaults `ui.button` to Quasar's blue "primary" color.
+    # We disable that default so the shared EasyHire variant classes control the full visual output.
+    button = ui.button(label, on_click=on_click, icon=icon, color=None)
+    button.classes(_BUTTON_VARIANT_CLASSES[variant])
     return button

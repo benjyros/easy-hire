@@ -18,10 +18,15 @@
   --eh-destructive-hover: #dc2626;
   --eh-success: #10b981;
   --eh-border: #e2e8f0;
-  --eh-ring: rgba(13, 148, 136, 0.2);
+  --eh-ring: #0d9488;
   --eh-radius: 8px;
   --eh-radius-card: 12px;
   --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --eh-primary-soft: color-mix(in srgb, var(--eh-primary) 12%, var(--eh-card));
+  --eh-accent-soft: color-mix(in srgb, var(--eh-accent) 14%, var(--eh-card));
+  --eh-success-soft: color-mix(in srgb, var(--eh-success) 12%, var(--eh-card));
+  --eh-destructive-soft: color-mix(in srgb, var(--eh-destructive) 12%, var(--eh-card));
+  --eh-ring-shadow: color-mix(in srgb, var(--eh-ring) 22%, transparent);
 }
 
 .dark {
@@ -41,7 +46,7 @@
   --eh-destructive-hover: #b91c1c;
   --eh-success: #34d399;
   --eh-border: #334155;
-  --eh-ring: rgba(45, 212, 191, 0.24);
+  --eh-ring: #2dd4bf;
   --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.24);
 }
 
@@ -207,79 +212,6 @@ pre {
   background: var(--eh-border);
 }
 
-.eh-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  border-radius: var(--eh-radius);
-  font-family: var(--font-inter);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  text-transform: none;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.eh-btn:hover {
-  transform: translateY(-1px);
-}
-
-.eh-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--eh-ring);
-}
-
-.eh-btn-primary {
-  background: var(--eh-primary);
-  color: var(--eh-primary-foreground);
-}
-
-.eh-btn-primary:hover {
-  background: var(--eh-primary-hover);
-}
-
-.eh-btn-secondary {
-  background: var(--eh-secondary);
-  border-color: var(--eh-border);
-  color: var(--eh-foreground);
-}
-
-.eh-btn-secondary:hover {
-  background: var(--eh-secondary-hover);
-}
-
-.eh-btn-outline {
-  background: transparent;
-  border-color: var(--eh-border);
-  color: var(--eh-foreground);
-}
-
-.eh-btn-outline:hover {
-  background: var(--eh-muted);
-}
-
-.eh-btn-ghost {
-  background: transparent;
-  color: var(--eh-foreground);
-}
-
-.eh-btn-ghost:hover {
-  background: var(--eh-muted);
-}
-
-.eh-btn-destructive {
-  background: var(--eh-destructive);
-  color: var(--eh-primary-foreground);
-}
-
-.eh-btn-destructive:hover {
-  background: var(--eh-destructive-hover);
-}
-
 .eh-badge {
   display: inline-flex;
   align-items: center;
@@ -295,7 +227,7 @@ pre {
 }
 
 .eh-badge-primary {
-  background: rgba(13, 148, 136, 0.1);
+  background: var(--eh-primary-soft);
   color: var(--eh-primary);
 }
 
@@ -305,12 +237,12 @@ pre {
 }
 
 .eh-badge-success {
-  background: rgba(16, 185, 129, 0.12);
+  background: var(--eh-success-soft);
   color: var(--eh-success);
 }
 
 .eh-badge-destructive {
-  background: rgba(239, 68, 68, 0.12);
+  background: var(--eh-destructive-soft);
   color: var(--eh-destructive);
 }
 
@@ -333,7 +265,7 @@ pre {
 .eh-input.q-field--focused .q-field__control,
 .eh-input .q-field__control:focus-within {
   border-color: var(--eh-primary);
-  box-shadow: 0 0 0 3px var(--eh-ring);
+  box-shadow: 0 0 0 3px var(--eh-ring-shadow);
 }
 
 .eh-input .q-placeholder,
