@@ -62,4 +62,4 @@ The team connects the independently developed layers:
 
 ---
 
-> **Note on FastAPI:** NiceGUI is built on FastAPI and already runs inside a FastAPI application in this project. Because NiceGUI renders server-side and calls Python service functions directly, a separate REST API for the core UI flow would be redundant. We still keep a small FastAPI layer for application bootstrap and endpoints such as the health check.
+> **Note on FastAPI:** NiceGUI is built on FastAPI and already runs inside a FastAPI application in this project. Because NiceGUI renders server-side and calls Python service functions directly, a separate REST API for the core UI flow would be redundant. We keep only a small FastAPI layer for application startup and lifecycle management.

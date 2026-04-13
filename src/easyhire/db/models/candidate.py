@@ -1,18 +1,10 @@
-from sqlalchemy import CheckConstraint, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
-
-from easyhire.db.base import Base
+from sqlmodel import Field, SQLModel
 
 
-class Candidate(Base):
-    """Minimal candidate model for initial development."""
+class Candidate(SQLModel, table=True):
+    """Small SQLModel example used as the Phase 1 bootstrap table."""
 
     __tablename__ = "candidates"
-    __table_args__ = (
-        CheckConstraint("match_score >= 0 AND match_score <= 100", name="ck_match_score_range"),
-    )
 
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    match_score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    id: int | None = Field(default=None, primary_key=True)
+    full_name: str = Field(max_length=120, index=True)
