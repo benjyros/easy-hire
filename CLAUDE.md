@@ -30,11 +30,11 @@ Three-tier layered architecture:
 
 **Application** (`src/easyhire/services/`) — Service classes for business logic and AI integration. NiceGUI pages call these directly — no HTTP layer between UI and services. The `src/easyhire/api/` folder exists only for the `/api/health` health check endpoint (used by the deployment platform).
 
-**Persistence** (`src/easyhire/db/`) — SQLAlchemy 2.0 ORM with SQLite. Repository pattern for data access. Alembic for migrations.
+**Persistence** (`src/easyhire/db/`) — Planned stack is SQLModel with SQLite. SQLModel is built on SQLAlchemy and Pydantic-compatible models, with Alembic for migrations and repositories for data access.
 
 ### App Factory
 
-`main.py` exports `create_app(with_ui: bool)` which conditionally mounts NiceGUI onto the FastAPI instance. `ui_app.py` calls `create_app(with_ui=True)` as the deployment entry point.
+`main.py` exports `create_app(enable_ui: bool = False)` which conditionally mounts NiceGUI onto the FastAPI instance. `ui_app.py` calls `create_app(enable_ui=True)` as the deployment entry point.
 
 ### Configuration
 
@@ -49,6 +49,8 @@ Three-tier layered architecture:
 
 ## Current State
 
-Pre-phase (bootstrap) is complete: app factory, health check endpoint (`GET /api/health`), Candidate SQLAlchemy model, NiceGUI home page, and test scaffolding exist.
+Pre-phase (bootstrap) is complete: app factory, health check endpoint (`GET /api/health`), a minimal bootstrap candidate model, NiceGUI home page, and test scaffolding exist.
+
+The current code still contains an early SQLAlchemy-based bootstrap model. The planned target stack for the next implementation phase is SQLModel plus SQLite, `pwdlib` for password hashing, and NiceGUI `app.storage.user` with `storage_secret` for user session state.
 
 `src/easyhire/services/`, `src/easyhire/db/repositories/`, `src/easyhire/ui/components/`, `src/easyhire/ui/theme/`, and `alembic/versions/` are empty placeholders awaiting Phase 2 implementation.
