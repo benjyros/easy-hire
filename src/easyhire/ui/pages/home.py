@@ -12,12 +12,14 @@ from easyhire.services.candidate_service import CandidateService
 from easyhire.ui.components import action_button, notify
 from easyhire.ui.theme import apply_theme
 
-_is_home_page_registered = False
+# Uses a real CandidateRepository + SQLite — bootstrap DB demo.
 _candidate_service = CandidateService()
+
+_is_home_page_registered = False
 
 
 def register_home_page() -> None:
-    """Register the Phase 1 bootstrap page once."""
+    """Register the bootstrap home page once."""
 
     global _is_home_page_registered
     if _is_home_page_registered:
@@ -32,9 +34,9 @@ def register_home_page() -> None:
         candidate_list = None
 
         def refresh_session_display() -> None:
+            assert session_status is not None
+            assert session_details is not None
             if is_authenticated():
-                assert session_status is not None
-                assert session_details is not None
                 session_status.set_text("Session state: authenticated")
                 session_details.set_text(
                     " / ".join(
@@ -45,12 +47,9 @@ def register_home_page() -> None:
                         ]
                     )
                 )
-                return
-
-            assert session_status is not None
-            assert session_details is not None
-            session_status.set_text("Session state: not authenticated")
-            session_details.set_text("No user data stored in app.storage.user.")
+            else:
+                session_status.set_text("Session state: not authenticated")
+                session_details.set_text("No user data stored in app.storage.user.")
 
         def refresh_candidate_list() -> None:
             candidates = _candidate_service.list_candidates()
@@ -61,9 +60,8 @@ def register_home_page() -> None:
                 if not candidates:
                     ui.label("No candidates stored yet.").classes("eh-body eh-text-muted")
                     return
-
                 for candidate in candidates:
-                    ui.label(f"#{candidate.id} {candidate.full_name}").classes("eh-list-item")
+                    ui.label(f"#{candidate.id}  {candidate.full_name}").classes("eh-list-item")
 
         def add_demo_candidate() -> None:
             candidate = _candidate_service.add_demo_candidate()
@@ -77,7 +75,6 @@ def register_home_page() -> None:
         def simulate_candidate_login() -> None:
             candidates = _candidate_service.list_candidates()
             candidate = candidates[0] if candidates else _candidate_service.add_demo_candidate()
-
             set_authenticated_user(
                 user_account_id=1,
                 role="candidate",
@@ -104,7 +101,7 @@ def register_home_page() -> None:
             with ui.column().classes("eh-section"):
                 ui.label("EasyHire Bootstrap").classes("eh-h1")
                 ui.label(
-                    "Minimal Phase 1 starter using NiceGUI, SQLModel, SQLite, and pwdlib."
+                    "Minimal pre-phase starter: NiceGUI, SQLModel/SQLite, and pwdlib."
                 ).classes("eh-body eh-text-muted")
 
                 with ui.row().classes("gap-3 flex-wrap"):
@@ -127,18 +124,26 @@ def register_home_page() -> None:
             with ui.column().classes("eh-card eh-section"):
                 ui.label("SQLite + SQLModel example").classes("eh-h3")
                 ui.label(
-                    "The bootstrap stores a single Candidate table with one business field: full_name."
+                    "CandidateService writes real rows to SQLite via CandidateRepository."
                 ).classes("eh-body eh-text-muted")
                 candidate_list = ui.column().classes("eh-stack-sm w-full")
 
             with ui.column().classes("eh-card eh-section"):
                 ui.label("pwdlib example").classes("eh-h3")
                 ui.label(
-                    "Security helpers should follow the same shared tokens and typography as the rest of the UI."
+                    "Use hash_password() and verify_password() from easyhire.core.security."
                 ).classes("eh-body eh-text-muted")
                 ui.label(
                     "hash_password(password) / verify_password(password, password_hash)"
                 ).classes("eh-code")
+
+            with ui.column().classes("eh-card eh-section"):
+                ui.label("Mock data example").classes("eh-h3")
+                ui.label(
+                    "JobPostingService and ApplicationService return dataclass mock data — "
+                    "no DB needed. See /jobs."
+                ).classes("eh-body eh-text-muted")
+                ui.link("Job Postings (/jobs)", "/jobs").classes("eh-body")
 
         refresh_session_display()
         refresh_candidate_list()

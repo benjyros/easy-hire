@@ -13,8 +13,8 @@ async def lifespan(_: FastAPI):
     yield
 
 
-def create_app(enable_ui: bool = False) -> FastAPI:
-    """Create FastAPI app with optional NiceGUI integration."""
+def create_app() -> FastAPI:
+    """Create the NiceGUI/FastAPI application."""
     settings = load_settings()
 
     app = FastAPI(
@@ -23,20 +23,22 @@ def create_app(enable_ui: bool = False) -> FastAPI:
         lifespan=lifespan,
     )
 
-    if enable_ui:
-        from nicegui import ui
+    from nicegui import ui
 
-        from easyhire.ui.pages.home import register_home_page
+    from easyhire.ui.pages.home import register_home_page
+    from easyhire.ui.pages.job_postings import register_job_postings_page
 
-        register_home_page()
-        ui.run_with(
-            app,
-            mount_path=settings.ui_mount_path,
-            storage_secret=settings.ui_storage_secret,
-            show_welcome_message=settings.ui_show_welcome_message,
-        )
+    register_home_page()
+    register_job_postings_page()
+
+    ui.run_with(
+        app,
+        mount_path=settings.ui_mount_path,
+        storage_secret=settings.ui_storage_secret,
+        show_welcome_message=settings.ui_show_welcome_message,
+    )
 
     return app
 
 
-app = create_app(enable_ui=False)
+app = create_app()
