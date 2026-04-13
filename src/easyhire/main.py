@@ -1,15 +1,27 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from easyhire.api.routes.health import router as health_router
 from easyhire.core.settings import load_settings
+from easyhire.db.session import create_db_and_tables
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Initialize application resources on startup."""
+    create_db_and_tables()
+    yield
 
 
 def create_app(enable_ui: bool = False) -> FastAPI:
     """Create FastAPI app with optional NiceGUI integration."""
     settings = load_settings()
 
-    app = FastAPI(title=settings.app_title, version=settings.app_version)
-    app.include_router(health_router, prefix="/api")
+    app = FastAPI(
+        title=settings.app_title,
+        version=settings.app_version,
+        lifespan=lifespan,
+    )
 
     if enable_ui:
         from nicegui import ui

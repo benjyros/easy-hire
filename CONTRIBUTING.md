@@ -8,7 +8,7 @@ Types: `feat` | `fix` | `docs` | `chore` | `test` | `refactor`
 
 Examples:
 ```
-feat: add JobPosting ORM model
+feat: add JobPosting SQLModel table
 fix: correct match score rounding
 docs: update README architecture section
 ```
