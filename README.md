@@ -19,7 +19,7 @@ AI-powered CV screening that ranks applicants by match score so HR teams spend l
 - [Database Overview](#️-database-overview)
 - [Libraries](#-libraries)
 - [Team](#-team)
-- [User Stories](#-user-stories)
+- [User Stories & Use Cases](#-user-stories)
 - [Getting Started](#-getting-started)
 - [Running Tests](#-running-tests)
 - [FAQ](#-faq)
@@ -119,7 +119,7 @@ Planned table structure — finalised in Phase 1 ER diagram:
 | GitHub | Layer | Responsibility |
 |---|---|---|
 | [@okadriu](https://github.com/okadriu) | Database & AI | ORM models, repositories, migrations, OpenAI matching service |
-| [@benjyros](https://github.com/benjyros) | API & General Logic | Service layer, business logic, CI/CD, deployment |
+| [@benjyros](https://github.com/benjyros) | Service Layer & General Logic | Service layer, business logic, CI/CD, deployment |
 | [@andrea-materazzo](https://github.com/andrea-materazzo) | Frontend | NiceGUI pages, components, theme |
 
 ---
@@ -219,13 +219,13 @@ pip install -r requirements.txt
 
 ### Run locally
 
-API only:
+Without UI (health check only):
 
 ```bash
 uvicorn easyhire.main:app --reload --app-dir src
 ```
 
-API + NiceGUI frontend:
+With NiceGUI frontend:
 
 ```bash
 uvicorn easyhire.ui_app:app --reload --app-dir src

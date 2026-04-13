@@ -8,10 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 pip install -r requirements.txt
 
-# Run API only (no UI)
+# Run without UI (health check only)
 uvicorn easyhire.main:app --reload --app-dir src
 
-# Run API + NiceGUI frontend
+# Run with NiceGUI frontend
 uvicorn easyhire.ui_app:app --reload --app-dir src
 
 # Run all tests
