@@ -1,4 +1,8 @@
+from uuid import uuid4
+
+from easyhire.core.security import hash_password
 from easyhire.db.models.candidate import Candidate
+from easyhire.db.models.user_account import ROLE_CANDIDATE, UserAccount
 from easyhire.db.repositories.candidate_repository import CandidateRepository
 from easyhire.db.session import get_session
 
@@ -20,12 +24,29 @@ class CandidateService:
         with get_session() as session:
             return self._repository.list_all(session)
 
-    def add_candidate(self, full_name: str) -> Candidate:
+    def add_candidate(self, full_name: str, *, user_account_id: int | None = None) -> Candidate:
         cleaned = full_name.strip()
         if not cleaned:
             raise ValueError("full_name must not be empty")
         with get_session() as session:
-            return self._repository.create(session, full_name=cleaned)
+            account_id = user_account_id
+            if account_id is None:
+                account = UserAccount(
+                    email=f"demo-candidate-{uuid4().hex[:8]}@easyhire.local",
+                    password_hash=hash_password("demo-password"),
+                    role=ROLE_CANDIDATE,
+                )
+                session.add(account)
+                session.commit()
+                session.refresh(account)
+                assert account.id is not None
+                account_id = account.id
+
+            return self._repository.create(
+                session,
+                user_account_id=account_id,
+                full_name=cleaned,
+            )
 
     def add_demo_candidate(self) -> Candidate:
         next_number = len(self.list_candidates()) + 1
