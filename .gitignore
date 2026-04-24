@@ -212,3 +212,6 @@ __marimo__/
 # Project runtime artifacts
 data/sqlite/*
 !data/sqlite/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+.nicegui/

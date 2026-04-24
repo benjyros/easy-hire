@@ -57,16 +57,32 @@ Three-tier layered architecture:
 ```
 easy-hire/
 ├── src/easyhire/
-│   ├── core/               # Config, password hashing, session-state helpers
-│   ├── services/           # Business logic examples
+│   ├── core/
+│   │   ├── security.py         # hash_password / verify_password (pwdlib)
+│   │   ├── session_state.py    # app.storage.user helpers
+│   │   └── settings.py         # Frozen dataclass loaded from env vars
+│   ├── services/
+│   │   ├── candidate_service.py    # Candidate business logic
+│   │   ├── job_posting_service.py  # Job posting business logic
+│   │   ├── application_service.py  # Application submission & workflow
+│   │   └── matching_service.py     # CV-to-job AI scoring (mock → OpenAI)
 │   ├── db/
-│   │   ├── models/         # SQLModel table models
-│   │   ├── repositories/   # CRUD data access layer
-│   │   └── session.py      # Engine + session helpers
+│   │   ├── models/
+│   │   │   ├── user_account.py     # UserAccount SQLModel table
+│   │   │   ├── candidate.py        # Candidate SQLModel table
+│   │   │   ├── job_posting.py      # JobPosting SQLModel table
+│   │   │   └── application.py      # Application SQLModel table
+│   │   ├── repositories/
+│   │   │   ├── candidate_repository.py     # CRUD for candidates
+│   │   │   ├── job_posting_repository.py   # CRUD for job postings
+│   │   │   └── application_repository.py   # CRUD for applications
+│   │   └── session.py              # Engine + session helpers
 │   └── ui/
-│       ├── pages/          # NiceGUI page definitions
-│       ├── components/     # Reusable UI components
-│       └── theme/          # Visual styling
+│       ├── pages/
+│       │   ├── home.py             # Bootstrap page (/)
+│       │   └── job_postings.py     # Job listings page (/jobs)
+│       ├── components/             # Reusable UI components
+│       └── theme/                  # Visual styling tokens
 ├── tests/
 │   ├── unit/
 │   └── integration/
@@ -213,7 +229,7 @@ Recommended constraints and behavior:
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.14
 - Git
 
 ### First-time setup

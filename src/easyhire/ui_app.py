@@ -1,3 +1,3 @@
-from easyhire.main import create_app
+from easyhire.main import app
 
-app = create_app(enable_ui=True)
+__all__ = ["app"]
