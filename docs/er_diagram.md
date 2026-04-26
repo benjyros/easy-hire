@@ -17,7 +17,7 @@ This document captures the planned target domain model for EasyHire.
 - `Application` is the join entity and owns job-specific data such as `match_score`, `additional_info_text`, resume metadata, and recruitment workflow status.
 - Uploaded resume files should not be stored as BLOBs inside SQLite. Store the actual PDF in a local folder such as `data/uploads/` and keep only the metadata and extracted text in the database. Because these files contain PII, the uploads directory must be excluded from version control.
 - For the current project scope, each application has exactly one resume PDF, so a separate document table is unnecessary complexity. This local-filesystem approach is an accepted course-scope limitation, but on Render it uses ephemeral storage, so uploaded files may be lost on restart or redeploy unless the app is later moved to persistent disk or object storage.
-- `resume_extracted_text` is derived data from the uploaded PDF and is stored directly on `applications` for matching.
+- `resume_extracted_text` is derived data from the uploaded PDF and is stored directly on `applications` for matching and auditability. It is still untrusted candidate input; the later OpenAI scoring flow should extract structured resume facts from it before scoring.
 - `match_score` stays nullable until scoring has completed.
 - `JobPosting` includes search and publishing metadata needed for the public listing and HR dashboard.
 - Ownership fields such as `candidate_id` and `created_by_user_account_id` should be derived from the authenticated session on the server, not trusted from client input.

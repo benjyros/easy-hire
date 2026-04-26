@@ -36,7 +36,7 @@ Small-to-medium HR teams receive dozens or hundreds of CVs per open position. Ma
 
 ## 💡 Scenario
 
-EasyHire solves the **initial screening bottleneck**. An HR manager creates a job posting with specific requirements. Candidates can browse public job postings, log in, and submit a tailored application with a resume PDF plus additional text fields. The system extracts text from the uploaded PDF, sends that content to an AI service alongside the job requirements, and receives a structured Match Score. HR managers log in to a dashboard where all candidates are ranked by score, filterable by job posting, and moved through a structured recruitment workflow.
+EasyHire solves the **initial screening bottleneck**. An HR manager creates a job posting with specific requirements. Candidates can browse public job postings, log in, and submit a tailored application with a resume PDF plus additional text fields. The system extracts text from the uploaded PDF and calculates a structured Match Score against the job requirements. In the later OpenAI phase, extracted resume text is treated as untrusted input: the service first extracts structured resume facts such as skills, work experience, and education, then scores those facts against the job requirements. HR managers log in to a dashboard where all candidates are ranked by score, filterable by job posting, and moved through a structured recruitment workflow.
 
 ---
 
@@ -96,7 +96,7 @@ easy-hire/
 
 1. HR creates a job posting with requirements
 2. Candidate logs in, selects a posting, uploads a resume PDF, and fills in the remaining required fields
-3. Service stores the uploaded PDF in a local upload folder, extracts text, and sends the extracted resume text plus job description to OpenAI
+3. Service stores the uploaded PDF in a local upload folder, extracts text, and passes it to `MatchingService`
 4. Match Score (0–100) is stored on the Application record
 5. HR dashboard shows candidates ranked by score
 6. HR moves applications through the workflow: Submitted → Reviewed → Shortlisted → Interview → Rejected or Hired
@@ -337,7 +337,9 @@ Yes, for this project scope. NiceGUI documents `app.storage.user` as server-pers
 Current FastAPI documentation recommends `pwdlib` with recommended settings such as Argon2 for new password hashing. `passlib` is still useful mainly for legacy-hash compatibility, but it is not the preferred default choice for a new student project without legacy passwords.
 
 **Q: How does the AI scoring work?**
-The uploaded resume PDF is stored in a local upload folder, its text is extracted, and the extracted resume text plus the job description are sent to the OpenAI Chat API. The response is parsed to extract a numeric match score (0–100).
+The uploaded resume PDF is stored in a local upload folder, its text is extracted, and `MatchingService` calculates the score. Phase 2 uses a deterministic mock score without an API key and ignores obvious instruction-injection lines before keyword matching.
+
+For the later OpenAI phase, extracted resume text must be treated as untrusted candidate input. A resume could contain hidden instructions, for example white text on a white PDF background. The planned OpenAI implementation should therefore use the Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, and evidence; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text should not directly decide whether a candidate is accepted.
 
 ---
 
