@@ -154,11 +154,11 @@ Recommended constraints and behavior:
 
 | # | As a… | I want to… | So that… |
 |---|---|---|---|
-| 1 | Job applicant | submit my CV text for a specific job posting | my application is evaluated automatically by the AI |
+| 1 | Job applicant | submit my resume PDF for a specific job posting | my application is evaluated automatically by the AI |
 | 2 | Job applicant | receive confirmation after submitting my application | I know my submission was received |
 | 3 | HR manager | see a ranked list of applicants sorted by match score | I can prioritise which candidates to interview first |
 | 4 | HR manager | filter applicants by job posting | I can focus on candidates for a specific role |
-| 5 | HR manager | update the status of an application (New → Reviewed → Interview → Rejected) | the hiring pipeline stays current for the whole team |
+| 5 | HR manager | update the status of an application (Submitted → Reviewed → Shortlisted → Interview → Rejected or Hired) | the hiring pipeline stays current for the whole team |
 | 6 | HR manager | create and manage job postings with a title and description | applicants can apply to the right role and the AI has requirements to score against |
 
 ---
@@ -169,14 +169,14 @@ Recommended constraints and behavior:
 
 **Actor:** Job applicant
 
-**Goal:** Submit personal details and CV text for an open job posting.
+**Goal:** Submit personal details, a resume PDF, and optional additional information for an open job posting.
 
 **Main flow:**
 1. Applicant opens the `/apply` page
 2. Applicant fills in full name, email, selects a job posting from the dropdown
-3. Applicant pastes their CV text into the text area
+3. Applicant uploads their resume PDF and enters optional additional information
 4. Applicant clicks Submit
-5. System creates the application record with status `new`
+5. System creates the application record with status `submitted`
 6. System calls the AI matching service and stores the resulting match score
 7. System displays a success confirmation to the applicant
 

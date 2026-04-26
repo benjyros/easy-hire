@@ -74,7 +74,7 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `job_posting_id` | `int \| None` | `None` | Filter by job posting |
-| `sort_by` | `str` | `"match_score"` | Field to sort by (`match_score`, `created_at`) |
+| `sort_by` | `str` | `"match_score"` | Field to sort by (`match_score`, `submitted_at`) |
 | `order` | `str` | `"desc"` | Sort direction (`asc` or `desc`) |
 
 ---
