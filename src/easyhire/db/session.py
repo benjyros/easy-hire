@@ -16,6 +16,11 @@ engine = create_engine(
 
 def create_db_and_tables() -> None:
     """Create all SQLModel tables for the local bootstrap database."""
+    # SQLModel only creates tables for model classes that have been imported.
+    # This side-effect import registers all models with SQLModel.metadata before
+    # create_all() runs.
+    import easyhire.db.models  # noqa: F401
+
     SQLModel.metadata.create_all(engine)
 
 
