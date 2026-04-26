@@ -22,7 +22,7 @@ class CandidateService:
 
     def list_candidates(self) -> list[Candidate]:
         with get_session() as session:
-            return self._repository.list_all(session)
+            return self._repository.get_all(session)
 
     def add_candidate(self, full_name: str, *, user_account_id: int | None = None) -> Candidate:
         cleaned = full_name.strip()
