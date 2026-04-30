@@ -17,10 +17,13 @@ def test_ui_app_exposes_pages(monkeypatch: pytest.MonkeyPatch) -> None:
         assert 'style type="text/tailwindcss"' in home.text
         assert "Plus+Jakarta+Sans" in home.text
 
-        jobs = client.get("/jobs")
-        assert jobs.status_code == 200
-        assert "Open Positions" in jobs.text
-        assert "Software Engineer" in jobs.text
+        login = client.get("/login")
+        assert login.status_code == 200
+        assert "Login" in login.text
+
+        register = client.get("/register")
+        assert register.status_code == 200
+        assert "Registrieren" in register.text
 
 
 def test_ui_mount_path_can_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:

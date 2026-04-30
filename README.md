@@ -80,9 +80,10 @@ easy-hire/
 │   │   └── session.py              # Engine + session helpers
 │   └── ui/
 │       ├── pages/
+│       │   ├── auth.py             # Login and registration pages
 │       │   ├── home.py             # Bootstrap page (/)
 │       │   └── job_postings.py     # Job listings page (/jobs)
-│       ├── components/             # Reusable UI components
+│       ├── components/             # Reusable UI components and auth navigation
 │       └── theme/                  # Visual styling tokens
 ├── tests/
 │   ├── unit/
