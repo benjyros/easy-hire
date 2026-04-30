@@ -32,7 +32,7 @@
 | **Language**     | German (Switzerland) |
 | **Tone**         | Professional, trustworthy, modern |
 | **Target Group** | HR departments, SMEs |
-| **Technology**   | NiceGUI (Frontend, Tailwind utility classes optional), FastAPI (API), SQLAlchemy + SQLite (Data), OpenAI API integration (planned) |
+| **Technology**   | NiceGUI (server-rendered UI, Tailwind-compatible utility classes optional), FastAPI app shell, SQLModel + SQLite (data), OpenAI API integration (planned) |
 
 ### Brand Values
 
