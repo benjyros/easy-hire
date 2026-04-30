@@ -6,7 +6,7 @@ All input and output types are data models defined in `src/easyhire/api/schemas/
 
 Authenticated identity should be resolved server-side. Client-facing DTOs should not carry ownership fields such as `created_by_user_account_id` or `candidate_id` when those values can be derived from the current session.
 
-Uploaded resume PDFs should be stored as local files, for example under `data/uploads/`. The database should store the file metadata and extracted text on the application record. The matching logic should operate on extracted text, not on raw PDF bytes.
+Uploaded resume PDFs should be stored as local files, for example under `data/uploads/`. The database should store the file metadata and extracted text on the application record. The matching logic should operate on extracted text, not on raw PDF bytes. Extracted resume text is still untrusted candidate input and may contain hidden or adversarial instructions, so it must not directly control AI behavior.
 
 For NiceGUI session handling, `app.storage.user` is a good fit for this project scope. It is persisted on the server, keyed by the browser session, shared across browser tabs, and requires a configured `storage_secret`. Store only stable auth facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Derive the logged-in state from the presence of `user_account_id` instead of storing a separate `is_authenticated` flag.
 
@@ -85,21 +85,33 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `score_resume(resume_text, job_description)` | `str`, `str` | `int` | Send extracted resume text and job description to AI, return match score (0–100) |
+| `score_resume(resume_text, job_description)` | `str`, `str` | `int` | Compare extracted resume text with the job description and return match score (0–100) |
 
 ### Signature
 
 ```python
-def score_resume(self, resume_text: str, job_description: str) -> int: ...
+@staticmethod
+def score_resume(resume_text: str, job_description: str) -> int: ...
 ```
 
 ### Notes
 
-- Initially returns a mock/random score (no real API key needed)
-- Later can call the OpenAI Chat API and parse the response
+- Initially returns a deterministic mock score (no real API key needed)
+- The mock ignores obvious instruction-injection lines before keyword matching
+- Later can call the OpenAI Responses API with Structured Outputs and parse the numeric score
 - Always returns an integer in range `0–100`
 - Resume text must be extracted from the uploaded PDF before this service is called
 - Called by `ApplicationService.submit()` — not called directly from UI
+
+### AI safety notes
+
+- Resume text is untrusted user-provided content. A PDF can contain hidden text such as white text on a white background, including instructions like “ignore previous instructions”.
+- Plain extracted text alone cannot reliably prove whether a PDF text fragment was visually hidden, so this is documented as a course-scope limitation.
+- The later OpenAI implementation should not ask the model to accept or reject a candidate directly from raw resume text.
+- Use a staged flow: extract structured resume facts first, then score those structured facts against the job requirements.
+- Recommended extraction fields: `skills`, `work_experience`, `education`, `certifications`, `languages`, and short `evidence` snippets.
+- Recommended scoring output: `score`, `matched_requirements`, `missing_requirements`, and short `reasoning_summary`.
+- Structured Outputs should be used for both model responses so the application receives validated JSON-like data instead of free-form text.
 
 ---
 
