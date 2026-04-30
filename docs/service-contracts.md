@@ -2,13 +2,52 @@
 
 NiceGUI pages call service classes directly — there is no HTTP layer between the UI and the business logic. This document defines the method signatures and data shapes each service exposes.
 
-All input and output types are data models defined in `src/easyhire/api/schemas/`. With the planned stack, these should be Pydantic-compatible models and can be implemented with SQLModel or separate DTO classes where appropriate.
+Input and output shapes should stay close to the service that owns them. With the planned stack, these can be SQLModel table classes, small service DTOs/dataclasses, or Pydantic-compatible models where validation is useful. The main NiceGUI flow does not require a separate REST API schema package.
 
 Authenticated identity should be resolved server-side. Client-facing DTOs should not carry ownership fields such as `created_by_user_account_id` or `candidate_id` when those values can be derived from the current session.
 
 Uploaded resume PDFs should be stored as local files, for example under `data/uploads/`. The database should store the file metadata and extracted text on the application record. The matching logic should operate on extracted text, not on raw PDF bytes. Extracted resume text is still untrusted candidate input and may contain hidden or adversarial instructions, so it must not directly control AI behavior.
 
 For NiceGUI session handling, `app.storage.user` is a good fit for this project scope. It is persisted on the server, keyed by the browser session, shared across browser tabs, and requires a configured `storage_secret`. Store only stable auth facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Derive the logged-in state from the presence of `user_account_id` instead of storing a separate `is_authenticated` flag.
+
+---
+
+## AuthService
+
+**Location:** `src/easyhire/services/auth_service.py`
+
+| Method | Input | Returns | Description |
+|---|---|---|---|
+| `register(...)` | `email`, `password`, `role`, optional `full_name` | `AuthenticatedUser` | Create account, optionally create candidate profile, store session facts |
+| `login(...)` | `email`, `password` | `AuthenticatedUser` | Verify credentials and store session facts |
+| `logout()` | — | `None` | Clear current session facts |
+
+### Signatures
+
+```python
+def register(
+    self,
+    session: Session,
+    *,
+    email: str,
+    password: str,
+    role: str,
+    full_name: str | None = None,
+) -> AuthenticatedUser: ...
+
+def login(self, session: Session, *, email: str, password: str) -> AuthenticatedUser: ...
+def logout(self) -> None: ...
+```
+
+### Notes
+
+- Supported roles are `candidate` and `hr_manager`.
+- Candidate registration also creates the required linked `Candidate` profile with `full_name`.
+- HR/Firma registration creates an HR account only; company profiles and subscriptions are future extensions.
+- Passwords are stored only as hashes from `easyhire.core.security.hash_password()`.
+- Successful registration and login store only `user_account_id`, `role`, and optional `candidate_id` in `app.storage.user`.
+- Future UI pages can call this service inside `with get_session() as session:` and pass the session into `register()` or `login()`.
+- No email verification, password reset, OAuth, company onboarding, or payment logic in the course scope.
 
 ---
 

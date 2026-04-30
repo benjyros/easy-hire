@@ -62,6 +62,7 @@ easy-hire/
 │   │   ├── session_state.py    # app.storage.user helpers
 │   │   └── settings.py         # Frozen dataclass loaded from env vars
 │   ├── services/
+│   │   ├── auth_service.py         # Registration, login, logout
 │   │   ├── candidate_service.py    # Candidate business logic
 │   │   ├── job_posting_service.py  # Job posting business logic
 │   │   ├── application_service.py  # Application submission & workflow
