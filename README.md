@@ -14,6 +14,7 @@ AI-powered CV screening that ranks candidates by match score so HR teams spend l
 - [Problem](#-problem)
 - [Scenario](#-scenario)
 - [Architecture](#️-architecture)
+- [AI Agent Instructions](#-ai-agent-instructions)
 - [Bootstrap Example](#-bootstrap-example)
 - [Project Structure](#-project-structure)
 - [App Flow](#-app-flow)
@@ -48,7 +49,20 @@ Three-tier layered architecture:
 |---|---|---|
 | **Presentation** | NiceGUI | Python UI rendered server-side via Vue.js/Quasar — no JS needed |
 | **Application** | Python services | Business logic, AI integration |
-| **Persistence** | SQLModel + SQLite | ORM/data models, repository pattern, Alembic migrations |
+| **Persistence** | SQLModel + SQLite | ORM/data models, repository pattern, local `create_all` setup |
+
+---
+
+## 🤖 AI Agent Instructions
+
+Shared guidance for AI coding agents lives in [`AGENTS.md`](AGENTS.md). Tool-specific entry files keep Codex, GitHub Copilot, Claude, and Gemini aligned with the same project rules:
+
+- `AGENTS.md` — canonical repository instructions
+- `.github/copilot-instructions.md` — GitHub Copilot repository instructions
+- `CLAUDE.md` — Claude Code project memory importing `AGENTS.md`
+- `GEMINI.md` — Gemini context importing `AGENTS.md`
+
+Keep these files in English and update them when architecture, workflows, or project decisions change.
 
 ---
 
@@ -56,6 +70,12 @@ Three-tier layered architecture:
 
 ```
 easy-hire/
+├── AGENTS.md               # Shared AI-agent instructions
+├── CLAUDE.md               # Claude Code entry file
+├── GEMINI.md               # Gemini entry file
+├── .github/
+│   ├── copilot-instructions.md
+│   └── instructions/
 ├── src/easyhire/
 │   ├── core/
 │   │   ├── security.py         # hash_password / verify_password (pwdlib)
@@ -88,7 +108,6 @@ easy-hire/
 ├── tests/
 │   ├── unit/
 │   └── integration/
-├── alembic/versions/       # DB migration files
 └── data/sqlite/            # Local DB file (gitignored)
 ```
 
@@ -135,7 +154,6 @@ Recommended constraints and behavior:
 | NiceGUI | Browser UI in pure Python, no JS needed (built on FastAPI) |
 | SQLModel | ORM/data models built on SQLAlchemy and Pydantic |
 | pwdlib | Password hashing with current recommended defaults such as Argon2 |
-| Alembic | DB migrations — schema version control |
 | OpenAI | AI API — CV-to-job matching and scoring |
 | pytest | Testing — unit and integration test runner |
 | uvicorn | ASGI server — runs the app locally |
@@ -146,7 +164,7 @@ Recommended constraints and behavior:
 
 | GitHub | Layer | Responsibility |
 |---|---|---|
-| [@okadriu](https://github.com/okadriu) | Database & AI | ORM models, repositories, migrations, OpenAI matching service |
+| [@okadriu](https://github.com/okadriu) | Database & AI | ORM models, repositories, OpenAI matching service |
 | [@benjyros](https://github.com/benjyros) | Service Layer & General Logic | Service layer, business logic, CI/CD, deployment |
 | [@andrea-materazzo](https://github.com/andrea-materazzo) | Frontend | NiceGUI pages, components, theme |
 
@@ -293,7 +311,7 @@ Someone may have updated dependencies or changed behavior.
 | Push | Do not push |
 |---|---|
 | `src/`, `tests/` | `.venv/` |
-| `alembic/versions/` | `__pycache__/` |
+| `docs/`, `AGENTS.md`, `.github/` | `__pycache__/` |
 | `requirements.txt` | `data/sqlite/` (local DB) |
 | `README.md`, `CONTRIBUTING.md` | `.env` (secrets) |
 

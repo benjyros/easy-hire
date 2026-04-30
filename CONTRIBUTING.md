@@ -1,5 +1,9 @@
 # Contributing to EasyHire
 
+## Repository Language
+
+Use English for repository documentation, GitHub issues, pull requests, review comments, branch names, and commit messages.
+
 ## Commit Message Convention
 
 Format: `<type>: <short description>`
