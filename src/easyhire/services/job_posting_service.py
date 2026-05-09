@@ -130,6 +130,8 @@ class JobPostingService:
         published_at = data.published_at
         if data.status == JOB_STATUS_PUBLISHED and published_at is None:
             published_at = now
+        elif data.status != JOB_STATUS_PUBLISHED:
+            published_at = None
 
         posting = JobPostingRead(
             id=self._next_id(),
@@ -195,12 +197,7 @@ class JobPostingService:
         for field, value in changes.items():
             setattr(posting, field, value)
 
-        if (
-            "status" in changes
-            and merged_status == JOB_STATUS_PUBLISHED
-            and posting.published_at is None
-            and "published_at" not in changes
-        ):
+        if posting.status == JOB_STATUS_PUBLISHED and posting.published_at is None:
             posting.published_at = utc_now()
 
         posting.updated_at = utc_now()
