@@ -57,25 +57,29 @@ def logout(self) -> None: ...
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `create(data, *, created_by_user_account_id)` | `JobPostingCreate`, `int` | `JobPostingRead` | Create a new job posting; the HR account ID is supplied by the caller from session context |
-| `get(id)` | `int` | `JobPostingRead` | Get a single job posting by ID. Raises `NotFoundError` if missing |
-| `list()` | — | `list[JobPostingRead]` | Return all job postings |
-| `update(id, data)` | `int`, `JobPostingUpdate` | `JobPostingRead` | Update an existing job posting. Raises `NotFoundError` if missing |
-| `close_or_archive(id, status)` | `int`, `str` | `JobPostingRead` | Close or archive a job posting. Raises `NotFoundError` if missing |
+| `create(session, data, *, created_by_user_account_id)` | `Session`, `JobPostingCreate`, `int` | `JobPostingRead` | Create a new job posting; the HR account ID is supplied by the caller from session context |
+| `get(session, id)` | `Session`, `int` | `JobPostingRead` | Get a single job posting by ID. Raises `NotFoundError` if missing |
+| `list(session)` | `Session` | `list[JobPostingRead]` | Return all job postings |
+| `list_published(session)` | `Session` | `list[JobPostingRead]` | Return only published job postings, ordered by publication time |
+| `update(session, id, data)` | `Session`, `int`, `JobPostingUpdate` | `JobPostingRead` | Update an existing job posting. Raises `NotFoundError` if missing |
+| `close_or_archive(session, id, status)` | `Session`, `int`, `str` | `JobPostingRead` | Close or archive a job posting. Raises `NotFoundError` if missing |
 
 ### Signatures
 
 ```python
-def create(self, data: JobPostingCreate, *, created_by_user_account_id: int) -> JobPostingRead: ...
-def get(self, id: int) -> JobPostingRead: ...
-def list(self) -> list[JobPostingRead]: ...
-def update(self, id: int, data: JobPostingUpdate) -> JobPostingRead: ...
-def close_or_archive(self, id: int, status: str) -> JobPostingRead: ...
+def create(self, session: Session, data: JobPostingCreate, *, created_by_user_account_id: int) -> JobPostingRead: ...
+def get(self, session: Session, id: int) -> JobPostingRead: ...
+def list(self, session: Session) -> list[JobPostingRead]: ...
+def list_published(self, session: Session) -> list[JobPostingRead]: ...
+def update(self, session: Session, id: int, data: JobPostingUpdate) -> JobPostingRead: ...
+def close_or_archive(self, session: Session, id: int, status: str) -> JobPostingRead: ...
 ```
 
 Job postings are closed or archived rather than hard-deleted, because applications may still reference them and historical records should not be lost.
 
 `created_by_user_account_id` is resolved from the authenticated session at the call site (the UI page) and passed into `create()` as a keyword-only argument; the service itself does not read session storage.
+
+Each method takes a `Session` as the first argument. NiceGUI pages obtain the session via `easyhire.db.session.get_session()` so the caller controls transaction boundaries. The service holds an injected `JobPostingRepository` for data access; tests can pass a fake repository or use an in-memory SQLite engine.
 
 ---
 
@@ -85,23 +89,24 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `submit(data, resume_upload, *, candidate_id)` | `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
-| `get(id)` | `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
-| `list(job_posting_id, sort_by, order)` | see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
-| `update_status(id, data)` | `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
+| `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
+| `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
+| `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
+| `update_status(session, id, data)` | `Session`, `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
 
 ### Signatures
 
 ```python
-def submit(self, data: ApplicationCreate, resume_upload: ResumeUpload, *, candidate_id: int) -> ApplicationRead: ...
-def get(self, id: int) -> ApplicationRead: ...
+def submit(self, session: Session, data: ApplicationCreate, resume_upload: ResumeUpload, *, candidate_id: int) -> ApplicationRead: ...
+def get(self, session: Session, id: int) -> ApplicationRead: ...
 def list(
     self,
+    session: Session,
     job_posting_id: int | None = None,
     sort_by: str = "match_score",
     order: str = "desc",
 ) -> list[ApplicationRead]: ...
-def update_status(self, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
+def update_status(self, session: Session, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
 ```
 
 The candidate identity for `submit()` is resolved from the authenticated session at the call site (the UI page) and passed into `submit()` as a keyword-only `candidate_id` argument; the service itself does not read session storage.
@@ -117,6 +122,8 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 | `job_posting_id` | `int \| None` | `None` | Filter by job posting |
 | `sort_by` | `str` | `"match_score"` | Field to sort by (`match_score`, `submitted_at`) |
 | `order` | `str` | `"desc"` | Sort direction (`asc` or `desc`) |
+
+Each method takes a `Session` as the first argument; NiceGUI pages obtain it from `easyhire.db.session.get_session()`. The service holds an injected `ApplicationRepository` and `JobPostingService` for data access and cross-service lookups. Resume PDFs are written to `data/uploads/<uuid>.pdf` by the service; only the storage path and extracted text live in the database.
 
 ---
 
