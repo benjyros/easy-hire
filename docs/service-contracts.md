@@ -85,7 +85,7 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `submit(data, resume_upload)` | `ApplicationCreate`, `ResumeUpload` | `ApplicationRead` | Create application, store the uploaded resume PDF locally, extract text, calculate the score, return result |
+| `submit(data, resume_upload, *, candidate_id)` | `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
 | `get(id)` | `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(job_posting_id, sort_by, order)` | see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
 | `update_status(id, data)` | `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
@@ -93,7 +93,7 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 ### Signatures
 
 ```python
-def submit(self, data: ApplicationCreate, resume_upload: ResumeUpload) -> ApplicationRead: ...
+def submit(self, data: ApplicationCreate, resume_upload: ResumeUpload, *, candidate_id: int) -> ApplicationRead: ...
 def get(self, id: int) -> ApplicationRead: ...
 def list(
     self,
@@ -104,7 +104,7 @@ def list(
 def update_status(self, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
 ```
 
-The candidate identity for `submit()` should be derived from the authenticated candidate account, not trusted from client input.
+The candidate identity for `submit()` is resolved from the authenticated session at the call site (the UI page) and passed into `submit()` as a keyword-only `candidate_id` argument; the service itself does not read session storage.
 
 `ApplicationCreate` should contain application-specific text fields only, for example `job_posting_id` and optional `additional_info_text`.
 

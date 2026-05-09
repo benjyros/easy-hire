@@ -1,3 +1,9 @@
+from easyhire.services.schemas.application import (
+    ApplicationCreate,
+    ApplicationRead,
+    ApplicationStatusUpdate,
+    ResumeUpload,
+)
 from easyhire.services.schemas.job_posting import (
     JobPostingCreate,
     JobPostingRead,
@@ -5,6 +11,10 @@ from easyhire.services.schemas.job_posting import (
 )
 
 __all__ = [
+    "ApplicationCreate",
+    "ApplicationRead",
+    "ApplicationStatusUpdate",
+    "ResumeUpload",
     "JobPostingCreate",
     "JobPostingRead",
     "JobPostingUpdate",
