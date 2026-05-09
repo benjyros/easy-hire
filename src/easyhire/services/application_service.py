@@ -36,6 +36,9 @@ _VALID_STATUSES = frozenset(
     }
 )
 
+_VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
+_VALID_ORDERS = frozenset({"asc", "desc"})
+
 
 _MOCK_APPLICATIONS: list[ApplicationRead] = [
     ApplicationRead(
@@ -139,6 +142,33 @@ class ApplicationService:
             raise NotFoundError(f"Application {application_id} not found")
         return application
 
+    def list(
+        self,
+        job_posting_id: int | None = None,
+        sort_by: str = "match_score",
+        order: str = "desc",
+    ) -> list[ApplicationRead]:
+        self._validate_sort_by(sort_by)
+        self._validate_order(order)
+
+        filtered = [
+            a for a in _MOCK_APPLICATIONS
+            if job_posting_id is None or a.job_posting_id == job_posting_id
+        ]
+
+        reverse = order == "desc"
+
+        if sort_by == "match_score":
+            with_score = [a for a in filtered if a.match_score is not None]
+            without_score = [a for a in filtered if a.match_score is None]
+            by_id = sorted(with_score, key=lambda a: a.id)
+            with_score_sorted = sorted(by_id, key=lambda a: a.match_score, reverse=reverse)
+            without_score_sorted = sorted(without_score, key=lambda a: a.id)
+            return [*with_score_sorted, *without_score_sorted]
+
+        by_id = sorted(filtered, key=lambda a: a.id)
+        return sorted(by_id, key=lambda a: a.submitted_at, reverse=reverse)
+
     def update_status(
         self,
         application_id: int,
@@ -162,3 +192,13 @@ class ApplicationService:
         if status not in _VALID_STATUSES:
             allowed = ", ".join(sorted(_VALID_STATUSES))
             raise ValidationError(f"status must be one of: {allowed}")
+
+    @staticmethod
+    def _validate_sort_by(sort_by: str) -> None:
+        if sort_by not in _VALID_SORT_FIELDS:
+            raise ValidationError("sort_by must be one of: match_score, submitted_at")
+
+    @staticmethod
+    def _validate_order(order: str) -> None:
+        if order not in _VALID_ORDERS:
+            raise ValidationError("order must be 'asc' or 'desc'")
