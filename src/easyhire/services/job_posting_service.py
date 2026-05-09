@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
 from decimal import Decimal
-from itertools import count
+
+from sqlmodel import Session
 
 from easyhire.db.models.job_posting import (
     EMPLOYMENT_CONTRACT,
@@ -15,6 +15,7 @@ from easyhire.db.models.job_posting import (
     JOB_STATUS_PUBLISHED,
 )
 from easyhire.db.models.timestamps import utc_now
+from easyhire.db.repositories import JobPostingRepository
 from easyhire.services.exceptions import NotFoundError, ValidationError
 from easyhire.services.schemas.job_posting import (
     JobPostingCreate,
@@ -41,82 +42,19 @@ _ALLOWED_EMPLOYMENT_TYPES = {
 _CLOSE_OR_ARCHIVE_STATUSES = {JOB_STATUS_CLOSED, JOB_STATUS_ARCHIVED}
 
 
-_MOCK_JOB_POSTINGS: list[JobPostingRead] = [
-    JobPostingRead(
-        id=1,
-        created_by_user_account_id=1,
-        title="Software Engineer",
-        department="Engineering",
-        location="Zurich",
-        description="We are looking for a software engineer to join our growing team.",
-        requirements_text="3+ years of Python experience, strong testing habits.",
-        responsibilities_text="Build and maintain backend services for the recruiting platform.",
-        nice_to_have_text="Experience with FastAPI and SQLModel.",
-        location_type=JOB_LOCATION_HYBRID,
-        employment_type=EMPLOYMENT_FULL_TIME,
-        salary_min=Decimal("80000.00"),
-        salary_max=Decimal("120000.00"),
-        currency="CHF",
-        status=JOB_STATUS_PUBLISHED,
-        published_at=datetime(2026, 3, 1, tzinfo=timezone.utc),
-        created_at=datetime(2026, 2, 20, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 3, 1, tzinfo=timezone.utc),
-    ),
-    JobPostingRead(
-        id=2,
-        created_by_user_account_id=1,
-        title="UX Designer",
-        department="Design",
-        location="Remote",
-        description="Shape the user experience of our recruiting platform.",
-        requirements_text="Portfolio with shipped product work and accessibility focus.",
-        responsibilities_text="Lead design reviews and produce hi-fi prototypes.",
-        nice_to_have_text=None,
-        location_type=JOB_LOCATION_REMOTE,
-        employment_type=EMPLOYMENT_FULL_TIME,
-        salary_min=Decimal("70000.00"),
-        salary_max=Decimal("100000.00"),
-        currency="CHF",
-        status=JOB_STATUS_PUBLISHED,
-        published_at=datetime(2026, 3, 5, tzinfo=timezone.utc),
-        created_at=datetime(2026, 2, 25, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 3, 5, tzinfo=timezone.utc),
-    ),
-    JobPostingRead(
-        id=3,
-        created_by_user_account_id=1,
-        title="HR Manager",
-        department="Human Resources",
-        location="Bern",
-        description="Draft posting for an HR Manager position.",
-        requirements_text="Experience leading hiring across technical and non-technical roles.",
-        responsibilities_text=None,
-        nice_to_have_text=None,
-        location_type=JOB_LOCATION_ON_SITE,
-        employment_type=EMPLOYMENT_PART_TIME,
-        salary_min=Decimal("60000.00"),
-        salary_max=Decimal("80000.00"),
-        currency="CHF",
-        status=JOB_STATUS_DRAFT,
-        published_at=None,
-        created_at=datetime(2026, 3, 10, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 3, 10, tzinfo=timezone.utc),
-    ),
-]
-
-
-_id_sequence = count(start=max((p.id for p in _MOCK_JOB_POSTINGS), default=0) + 1)
-
-
 class JobPostingService:
     """Business logic for job posting management.
 
-    Phase 2 stores postings in an in-memory list. Phase 3 (#35) will inject a
-    repository and persist to SQLite.
+    Persists data via JobPostingRepository against the SQLModel session passed
+    by the caller. NiceGUI pages obtain a session from easyhire.db.session.
     """
+
+    def __init__(self, repository: JobPostingRepository | None = None) -> None:
+        self._repository = repository or JobPostingRepository()
 
     def create(
         self,
+        session: Session,
         data: JobPostingCreate,
         *,
         created_by_user_account_id: int,
@@ -126,15 +64,14 @@ class JobPostingService:
         self._validate_employment_type(data.employment_type)
         self._validate_salary_range(data.salary_min, data.salary_max)
 
-        now = utc_now()
         published_at = data.published_at
         if data.status == JOB_STATUS_PUBLISHED and published_at is None:
-            published_at = now
+            published_at = utc_now()
         elif data.status != JOB_STATUS_PUBLISHED:
             published_at = None
 
-        posting = JobPostingRead(
-            id=self._next_id(),
+        posting = self._repository.create(
+            session,
             created_by_user_account_id=created_by_user_account_id,
             title=data.title,
             department=data.department,
@@ -150,30 +87,28 @@ class JobPostingService:
             currency=data.currency,
             status=data.status,
             published_at=published_at,
-            created_at=now,
-            updated_at=now,
         )
-        _MOCK_JOB_POSTINGS.append(posting)
-        return posting
+        return self._to_read(posting)
 
-    def get(self, job_posting_id: int) -> JobPostingRead:
-        posting = self._find(job_posting_id)
+    def get(self, session: Session, job_posting_id: int) -> JobPostingRead:
+        posting = self._repository.get_by_id(session, job_posting_id)
         if posting is None:
             raise NotFoundError(f"Job posting {job_posting_id} not found")
-        return posting
+        return self._to_read(posting)
 
-    def list(self) -> list[JobPostingRead]:
-        return sorted(_MOCK_JOB_POSTINGS, key=lambda p: p.id)
+    def list(self, session: Session) -> list[JobPostingRead]:
+        return [self._to_read(p) for p in self._repository.get_all(session)]
 
-    def list_published(self) -> list[JobPostingRead]:
-        published = [p for p in _MOCK_JOB_POSTINGS if p.status == JOB_STATUS_PUBLISHED]
-        return sorted(
-            published,
-            key=lambda p: (-(p.published_at.timestamp() if p.published_at else 0), p.id),
-        )
+    def list_published(self, session: Session) -> list[JobPostingRead]:
+        return [self._to_read(p) for p in self._repository.get_published(session)]
 
-    def update(self, job_posting_id: int, data: JobPostingUpdate) -> JobPostingRead:
-        posting = self._find(job_posting_id)
+    def update(
+        self,
+        session: Session,
+        job_posting_id: int,
+        data: JobPostingUpdate,
+    ) -> JobPostingRead:
+        posting = self._repository.get_by_id(session, job_posting_id)
         if posting is None:
             raise NotFoundError(f"Job posting {job_posting_id} not found")
 
@@ -194,35 +129,34 @@ class JobPostingService:
         if "salary_min" in changes or "salary_max" in changes:
             self._validate_salary_range(merged_salary_min, merged_salary_max)
 
-        for field, value in changes.items():
-            setattr(posting, field, value)
+        merged_published_at = changes.get("published_at", posting.published_at)
+        if merged_status == JOB_STATUS_PUBLISHED and merged_published_at is None:
+            changes["published_at"] = utc_now()
 
-        if posting.status == JOB_STATUS_PUBLISHED and posting.published_at is None:
-            posting.published_at = utc_now()
-
-        posting.updated_at = utc_now()
-        return posting
-
-    def close_or_archive(self, job_posting_id: int, status: str) -> JobPostingRead:
-        posting = self._find(job_posting_id)
-        if posting is None:
+        updated = self._repository.update(session, job_posting_id, changes)
+        if updated is None:
             raise NotFoundError(f"Job posting {job_posting_id} not found")
+        return self._to_read(updated)
+
+    def close_or_archive(
+        self,
+        session: Session,
+        job_posting_id: int,
+        status: str,
+    ) -> JobPostingRead:
         if status not in _CLOSE_OR_ARCHIVE_STATUSES:
             raise ValidationError(
                 f"status must be '{JOB_STATUS_CLOSED}' or '{JOB_STATUS_ARCHIVED}'"
             )
 
-        posting.status = status
-        posting.updated_at = utc_now()
-        return posting
+        updated = self._repository.close_or_archive(session, job_posting_id, status)
+        if updated is None:
+            raise NotFoundError(f"Job posting {job_posting_id} not found")
+        return self._to_read(updated)
 
     @staticmethod
-    def _next_id() -> int:
-        return next(_id_sequence)
-
-    @staticmethod
-    def _find(job_posting_id: int) -> JobPostingRead | None:
-        return next((p for p in _MOCK_JOB_POSTINGS if p.id == job_posting_id), None)
+    def _to_read(posting) -> JobPostingRead:
+        return JobPostingRead.model_validate(posting, from_attributes=True)
 
     @staticmethod
     def _validate_status(status: str) -> None:
