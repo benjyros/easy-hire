@@ -57,7 +57,7 @@ def logout(self) -> None: ...
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `create(data)` | `JobPostingCreate` | `JobPostingRead` | Create a new job posting |
+| `create(data, *, created_by_user_account_id)` | `JobPostingCreate`, `int` | `JobPostingRead` | Create a new job posting; the HR account ID is supplied by the caller from session context |
 | `get(id)` | `int` | `JobPostingRead` | Get a single job posting by ID. Raises `NotFoundError` if missing |
 | `list()` | — | `list[JobPostingRead]` | Return all job postings |
 | `update(id, data)` | `int`, `JobPostingUpdate` | `JobPostingRead` | Update an existing job posting. Raises `NotFoundError` if missing |
@@ -66,7 +66,7 @@ def logout(self) -> None: ...
 ### Signatures
 
 ```python
-def create(self, data: JobPostingCreate) -> JobPostingRead: ...
+def create(self, data: JobPostingCreate, *, created_by_user_account_id: int) -> JobPostingRead: ...
 def get(self, id: int) -> JobPostingRead: ...
 def list(self) -> list[JobPostingRead]: ...
 def update(self, id: int, data: JobPostingUpdate) -> JobPostingRead: ...
@@ -75,7 +75,7 @@ def close_or_archive(self, id: int, status: str) -> JobPostingRead: ...
 
 Job postings are closed or archived rather than hard-deleted, because applications may still reference them and historical records should not be lost.
 
-`created_by_user_account_id` should be derived from the authenticated HR account, not passed from the UI.
+`created_by_user_account_id` is resolved from the authenticated session at the call site (the UI page) and passed into `create()` as a keyword-only argument; the service itself does not read session storage.
 
 ---
 
