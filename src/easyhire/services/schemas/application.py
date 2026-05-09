@@ -1,0 +1,48 @@
+from datetime import datetime
+
+from sqlmodel import Field, SQLModel
+
+
+class ApplicationCreate(SQLModel):
+    """Client-facing input for submitting an application.
+
+    ``candidate_id`` is derived from the authenticated session on the server
+    and must not be supplied by the client. The resume PDF is passed
+    separately via ``ResumeUpload``.
+    """
+
+    job_posting_id: int
+    additional_info_text: str | None = None
+
+
+class ResumeUpload(SQLModel):
+    """In-memory PDF upload passed from the UI to the application service."""
+
+    filename: str = Field(min_length=1, max_length=255)
+    content: bytes
+    content_type: str = "application/pdf"
+
+
+class ApplicationRead(SQLModel):
+    """UI-facing representation of a persisted application.
+
+    Internal fields like the resume storage path and extracted text are
+    intentionally excluded; only metadata the UI needs is exposed.
+    """
+
+    id: int
+    candidate_id: int
+    job_posting_id: int
+    resume_original_filename: str
+    resume_uploaded_at: datetime
+    additional_info_text: str | None = None
+    match_score: int | None = None
+    status: str
+    submitted_at: datetime
+    updated_at: datetime
+
+
+class ApplicationStatusUpdate(SQLModel):
+    """Payload for updating the pipeline status of an application."""
+
+    status: str = Field(max_length=20)
