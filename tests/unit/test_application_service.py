@@ -183,3 +183,37 @@ def test_list_filters_by_job_posting_and_sorts_with_none_last(
     assert [a.id for a in job_2] == [app4_id, app3_id]
 
     assert svc.list(in_memory_session, job_posting_id=999) == []
+
+
+def test_submit_unlinks_resume_pdf_when_repository_create_fails(
+    in_memory_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """submit() removes the resume PDF from disk when repository.create() raises."""
+    monkeypatch.setattr(application_service_module, "_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(
+        application_service_module,
+        "extract_pdf_text",
+        lambda _content: "ignored",
+    )
+
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    posting_id = _seed_posting(in_memory_session, hr_id)
+
+    class _BoomRepository:
+        def create(self, *args, **kwargs):
+            raise RuntimeError("boom")
+
+    svc = ApplicationService(application_repository=_BoomRepository())
+
+    with pytest.raises(RuntimeError):
+        svc.submit(
+            in_memory_session,
+            ApplicationCreate(job_posting_id=posting_id, additional_info_text="x"),
+            ResumeUpload(filename="r.pdf", content=b"%PDF-1.7\nfake"),
+            candidate_id=candidate_id,
+        )
+
+    assert list(tmp_path.glob("*.pdf")) == []

@@ -82,22 +82,27 @@ class ApplicationService:
         storage_path = _UPLOAD_DIR / f"{uuid.uuid4().hex}.pdf"
         storage_path.write_bytes(resume_upload.content)
 
-        extracted = extract_pdf_text(resume_upload.content)
-        job_text = f"{posting.description}\n{posting.requirements_text}"
-        score = MatchingService.score_resume(extracted or "", job_text)
+        try:
+            extracted = extract_pdf_text(resume_upload.content)
+            job_text = f"{posting.description}\n{posting.requirements_text}"
+            score = MatchingService.score_resume(extracted or "", job_text)
 
-        application = self._repository.create(
-            session,
-            candidate_id=candidate_id,
-            job_posting_id=data.job_posting_id,
-            resume_original_filename=resume_upload.filename,
-            resume_storage_path=str(storage_path),
-            resume_mime_type=resume_upload.content_type,
-            resume_extracted_text=extracted,
-            additional_info_text=data.additional_info_text,
-            match_score=score,
-            status=APPLICATION_STATUS_SUBMITTED,
-        )
+            application = self._repository.create(
+                session,
+                candidate_id=candidate_id,
+                job_posting_id=data.job_posting_id,
+                resume_original_filename=resume_upload.filename,
+                resume_storage_path=str(storage_path),
+                resume_mime_type=resume_upload.content_type,
+                resume_extracted_text=extracted,
+                additional_info_text=data.additional_info_text,
+                match_score=score,
+                status=APPLICATION_STATUS_SUBMITTED,
+            )
+        except Exception:
+            storage_path.unlink(missing_ok=True)
+            raise
+
         return self._to_read(application)
 
     def get(self, session: Session, application_id: int) -> ApplicationRead:
