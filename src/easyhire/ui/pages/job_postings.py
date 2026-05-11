@@ -1,10 +1,9 @@
 from nicegui import ui
 
+from easyhire.db.session import get_session
 from easyhire.services.job_posting_service import JobPostingService
 from easyhire.ui.theme import apply_theme
 
-# Uses mock data by default — no database required.
-# Phase 3: inject JobPostingService(repository=JobPostingRepository())
 _job_posting_service = JobPostingService()
 
 _is_job_postings_page_registered = False
@@ -22,13 +21,14 @@ def register_job_postings_page() -> None:
     def job_postings_page() -> None:
         apply_theme()
 
-        postings = _job_posting_service.list_published()
+        with get_session() as session:
+            postings = _job_posting_service.list_published(session)
 
         with ui.column().classes("eh-page-shell"):
             with ui.column().classes("eh-section"):
                 ui.label("Open Positions").classes("eh-h1")
                 ui.label(
-                    f"{len(postings)} published position(s) — data from JobPostingService (mock)."
+                    f"{len(postings)} published position(s)."
                 ).classes("eh-body eh-text-muted")
 
             if not postings:
