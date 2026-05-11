@@ -79,7 +79,7 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 
 `created_by_user_account_id` is resolved from the authenticated session at the call site (the UI page) and passed into `create()` as a keyword-only argument; the service itself does not read session storage.
 
-Each method takes a `Session` as the first argument. NiceGUI pages obtain the session via `easyhire.db.session.get_session()` so the caller controls transaction boundaries. The service holds an injected `JobPostingRepository` for data access; tests can pass a fake repository or use an in-memory SQLite engine.
+Each method takes a `Session` as the first argument. NiceGUI pages obtain the session via `easyhire.db.session.get_session()` so the caller controls the session lifetime; the injected `JobPostingRepository` owns commit and refresh. Tests can pass a fake repository or use an in-memory SQLite engine.
 
 ---
 
@@ -123,7 +123,7 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 | `sort_by` | `str` | `"match_score"` | Field to sort by (`match_score`, `submitted_at`) |
 | `order` | `str` | `"desc"` | Sort direction (`asc` or `desc`) |
 
-Each method takes a `Session` as the first argument; NiceGUI pages obtain it from `easyhire.db.session.get_session()`. The service holds an injected `ApplicationRepository` and `JobPostingService` for data access and cross-service lookups. Resume PDFs are written to `data/uploads/<uuid>.pdf` by the service; only the storage path and extracted text live in the database.
+Each method takes a `Session` as the first argument; NiceGUI pages obtain it from `easyhire.db.session.get_session()` so the caller controls the session lifetime, while the injected `ApplicationRepository` owns commit and refresh. The service also holds an injected `JobPostingService` for cross-service lookups. Resume PDFs are written to `data/uploads/<uuid>.pdf` by the service; only the storage path and extracted text live in the database.
 
 ---
 
