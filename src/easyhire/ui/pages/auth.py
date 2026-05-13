@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from fastapi.responses import RedirectResponse
 from nicegui import ui
 
@@ -34,9 +36,10 @@ def register_auth_pages() -> None:
     _is_auth_pages_registered = True
 
     @ui.page("/login")
-    def login_page() -> None | RedirectResponse:
+    def login_page(redirect_to: str = "/") -> None | RedirectResponse:
+        redirect_path = _safe_redirect_path(redirect_to)
         if is_authenticated():
-            return RedirectResponse("/")
+            return RedirectResponse(redirect_path)
 
         apply_theme()
 
@@ -59,7 +62,7 @@ def register_auth_pages() -> None:
                 return
 
             notify("Login erfolgreich.", kind="positive")
-            _navigate_after_auth()
+            _navigate_after_auth(redirect_path)
 
         with ui.column().classes("eh-page-shell"):
             auth_navigation()
@@ -80,13 +83,16 @@ def register_auth_pages() -> None:
                         "Registrieren",
                         variant="outline",
                         icon="person_add",
-                        on_click=lambda: ui.navigate.to("/register"),
+                        on_click=lambda: ui.navigate.to(
+                            _auth_path("/register", redirect_path)
+                        ),
                     )
 
     @ui.page("/register")
-    def register_page() -> None | RedirectResponse:
+    def register_page(redirect_to: str = "/") -> None | RedirectResponse:
+        redirect_path = _safe_redirect_path(redirect_to)
         if is_authenticated():
-            return RedirectResponse("/")
+            return RedirectResponse(redirect_path)
 
         apply_theme()
 
@@ -120,7 +126,7 @@ def register_auth_pages() -> None:
                 return
 
             notify("Registrierung erfolgreich.", kind="positive")
-            _navigate_after_auth()
+            _navigate_after_auth(redirect_path)
 
         with ui.column().classes("eh-page-shell"):
             auth_navigation()
@@ -156,7 +162,9 @@ def register_auth_pages() -> None:
                         "Login",
                         variant="outline",
                         icon="login",
-                        on_click=lambda: ui.navigate.to("/login"),
+                        on_click=lambda: ui.navigate.to(
+                            _auth_path("/login", redirect_path)
+                        ),
                     )
 
 
@@ -175,5 +183,23 @@ def _show_auth_error(error: ValueError) -> None:
     notify(message, kind="negative")
 
 
-def _navigate_after_auth() -> None:
-    ui.navigate.to("/")
+def _navigate_after_auth(redirect_to: str) -> None:
+    ui.navigate.to(redirect_to)
+
+
+def _auth_path(path: str, redirect_to: str) -> str:
+    return f"{path}?redirect_to={quote(redirect_to, safe='')}"
+
+
+def _safe_redirect_path(redirect_to: str | None) -> str:
+    if not redirect_to:
+        return "/"
+
+    path = redirect_to.strip()
+    if not path.startswith("/") or path.startswith("//") or "\\" in path:
+        return "/"
+    if path == "/login" or path.startswith("/login?"):
+        return "/"
+    if path == "/register" or path.startswith("/register?"):
+        return "/"
+    return path
