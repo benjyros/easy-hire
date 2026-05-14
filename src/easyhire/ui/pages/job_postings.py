@@ -33,23 +33,23 @@ _ROLE_LABELS = {
     ROLE_HR_MANAGER: "HR/Firma",
 }
 
-_ALL_DEPARTMENTS_LABEL = "All Departments"
-_ALL_LOCATIONS_LABEL = "All Locations"
+_ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
+_ALL_LOCATIONS_LABEL = "Alle Standorte"
 
 _LOCATION_TYPE_LABELS = {
     "remote": "Remote",
     "hybrid": "Hybrid",
-    "on_site": "On-site",
+    "on_site": "Vor Ort",
 }
 
 _EMPLOYMENT_TYPE_LABELS = {
-    "full_time": "Full-time",
-    "part_time": "Part-time",
-    "contract": "Contract",
+    "full_time": "Vollzeit",
+    "part_time": "Teilzeit",
+    "contract": "Vertrag",
 }
 
 
-def _load_published_job_postings() -> tuple[JobPostingRead, ...]:
+def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
     try:
         with get_session() as session:
             return tuple(_job_posting_service.list_published(session))
@@ -59,7 +59,7 @@ def _load_published_job_postings() -> tuple[JobPostingRead, ...]:
             "Die offenen Stellen konnten nicht geladen werden.",
             kind="negative",
         )
-        return ()
+        return None
 
 
 def _build_department_options(
@@ -102,7 +102,9 @@ def register_job_postings_page() -> None:
     def job_postings_page(job_id: int | None = None, apply: str | None = None) -> None:
         apply_theme()
 
-        postings = _load_published_job_postings()
+        loaded_postings = _load_published_job_postings()
+        load_failed = loaded_postings is None
+        postings = loaded_postings or ()
         department_options = _build_department_options(postings)
         location_options = _build_location_options(postings)
         filter_state = {
@@ -138,8 +140,11 @@ def register_job_postings_page() -> None:
             with job_list_panel:
                 if not filtered_postings:
                     _render_empty_state(
-                        "No matching positions.",
-                        "Try another keyword, department, or location.",
+                        "Keine passenden Stellen.",
+                        (
+                            "Versuche ein anderes Stichwort, einen anderen Bereich "
+                            "oder Standort."
+                        ),
                     )
                     return
 
@@ -199,6 +204,18 @@ def register_job_postings_page() -> None:
                     if apply == "1" and _current_user_can_apply(initial_posting):
                         apply_state["visible"] = True
 
+                if load_failed:
+                    summary_panel.clear()
+                    with summary_panel:
+                        _render_summary(0)
+                    job_list_panel.clear()
+                    with job_list_panel:
+                        _render_empty_state(
+                            "Stellen konnten nicht geladen werden.",
+                            "Bitte lade die Seite neu oder versuche es später erneut.",
+                        )
+                    return
+
                 if not postings:
                     summary_panel.clear()
                     with summary_panel:
@@ -218,8 +235,8 @@ def _render_header() -> None:
                 with ui.element("div").classes("eh-jobs-logo-mark"):
                     ui.icon("business_center").classes("eh-jobs-logo-icon")
                 with ui.column().classes("eh-jobs-brand-copy"):
-                    ui.label("Easy Hire").classes("eh-jobs-brand-title")
-                    ui.label("Find Your Next Opportunity").classes(
+                    ui.label("EasyHire").classes("eh-jobs-brand-title")
+                    ui.label("Smart Recruiting Platform").classes(
                         "eh-jobs-brand-subtitle"
                     )
 
@@ -236,12 +253,12 @@ def _render_header() -> None:
                     return
 
                 action_button(
-                    "Log In",
+                    "Login",
                     icon="login",
                     on_click=lambda: ui.navigate.to(_login_path("/jobs")),
                 ).classes("eh-jobs-login-button")
                 action_button(
-                    "Register",
+                    "Registrieren",
                     variant="outline",
                     icon="person_add",
                     on_click=lambda: ui.navigate.to(_register_path("/jobs")),
@@ -259,7 +276,7 @@ def _render_filters(
             with ui.element("div").classes("eh-jobs-search-field"):
                 ui.icon("search").classes("eh-jobs-search-icon")
                 ui.input(
-                    placeholder="Search job titles, keywords...",
+                    placeholder="Jobtitel oder Stichwort suchen...",
                     on_change=lambda event: on_change("query", event.value),
                 ).props("borderless dense debounce=250 clearable").classes(
                     "eh-jobs-filter-input"
@@ -285,17 +302,17 @@ def _render_filters(
 
 def _render_summary(job_count: int) -> None:
     with ui.row().classes("eh-jobs-summary"):
-        ui.label("Open Positions").classes("eh-jobs-summary-title")
+        ui.label("Offene Stellen").classes("eh-jobs-summary-title")
         with ui.row().classes("eh-jobs-count"):
             ui.label(str(job_count)).classes("eh-jobs-count-number")
             ui.label(
-                "job available" if job_count == 1 else "jobs available"
+                "Stelle verfügbar" if job_count == 1 else "Stellen verfügbar"
             ).classes("eh-jobs-count-text")
 
 
 def _render_empty_state(
-    title: str = "No open positions right now.",
-    body: str = "Published job postings will appear here.",
+    title: str = "Aktuell keine offenen Stellen.",
+    body: str = "Veröffentlichte Stellen erscheinen hier.",
 ) -> None:
     with ui.column().classes("eh-jobs-empty-card"):
         ui.label(title).classes("eh-h3")
@@ -337,15 +354,17 @@ def _render_job_card(
             with ui.row().classes("eh-job-card-actions"):
                 with ui.row().classes("eh-job-card-action-group"):
                     action_button(
-                        "Hide Details" if is_expanded else "View Details",
+                        "Details ausblenden" if is_expanded else "Details anzeigen",
                         variant="outline",
                         icon="expand_less" if is_expanded else "visibility",
                         on_click=on_toggle,
                     ).classes("eh-jobs-detail-button")
                     if is_expanded and not is_application_visible:
-                        action_button("Apply", icon="send", on_click=on_apply).classes(
-                            "eh-selected-apply-button"
-                        )
+                        action_button(
+                            "Bewerben",
+                            icon="send",
+                            on_click=on_apply,
+                        ).classes("eh-selected-apply-button")
 
             if is_expanded and is_application_visible:
                 _render_application_form(posting, embedded=True)
@@ -353,11 +372,11 @@ def _render_job_card(
 
 def _render_job_details(posting: JobPostingRead) -> None:
     with ui.column().classes("eh-job-details"):
-        _render_detail_section("Requirements", posting.requirements_text)
+        _render_detail_section("Anforderungen", posting.requirements_text)
         if posting.responsibilities_text:
-            _render_detail_section("Responsibilities", posting.responsibilities_text)
+            _render_detail_section("Aufgaben", posting.responsibilities_text)
         if posting.nice_to_have_text:
-            _render_detail_section("Nice to Have", posting.nice_to_have_text)
+            _render_detail_section("Wünschenswert", posting.nice_to_have_text)
 
 
 def _render_detail_section(title: str, body: str) -> None:
@@ -373,13 +392,32 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
         "content_type": None,
     }
     additional_info_input = None
+    submit_button = None
+    upload = None
+    submit_state = {
+        "is_submitting": False,
+        "is_submitted": False,
+    }
+
+    def clear_uploaded_resume() -> None:
+        uploaded_resume.update(filename=None, content=None, content_type=None)
+
+    def update_submit_button() -> None:
+        if submit_button is None:
+            return
+        if submit_state["is_submitting"] or submit_state["is_submitted"]:
+            submit_button.disable()
+            return
+        submit_button.enable()
 
     def handle_upload(event: events.UploadEventArguments) -> None:
         content = event.content.read()
         filename = event.name or ""
         content_type = event.type or ""
         if not content or not _is_pdf_upload(filename, content_type, content):
-            uploaded_resume.update(filename=None, content=None, content_type=None)
+            clear_uploaded_resume()
+            if upload is not None:
+                upload.reset()
             notify("Bitte lade eine PDF-Datei hoch.", kind="negative")
             return
 
@@ -390,21 +428,20 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
         )
         notify(f"{filename} wurde ausgewählt.", kind="positive")
 
+    def handle_rejected(_: object) -> None:
+        clear_uploaded_resume()
+        if upload is not None:
+            upload.reset()
+        notify("Die Datei konnte nicht akzeptiert werden.", kind="negative")
+
     def handle_submit() -> None:
         assert additional_info_input is not None
 
-        candidate_id = get_candidate_id()
-        if not _current_user_can_apply(posting):
+        if submit_state["is_submitting"] or submit_state["is_submitted"]:
             return
-        if (
-            not isinstance(candidate_id, int)
-            or isinstance(candidate_id, bool)
-            or candidate_id <= 0
-        ):
-            notify(
-                "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an.",
-                kind="warning",
-            )
+
+        candidate_id = _current_candidate_id_for_application(posting)
+        if candidate_id is None:
             return
 
         filename = uploaded_resume["filename"]
@@ -415,6 +452,8 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
 
         additional_info = (additional_info_input.value or "").strip() or None
 
+        submit_state["is_submitting"] = True
+        update_submit_button()
         try:
             application = _submit_application(
                 posting=posting,
@@ -428,12 +467,18 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
                 "Diese Stelle ist nicht mehr verfügbar.",
                 kind="negative",
             )
+            submit_state["is_submitting"] = False
+            update_submit_button()
             return
         except ValidationError as error:
             notify(_application_validation_message(error), kind="negative")
+            submit_state["is_submitting"] = False
+            update_submit_button()
             return
         except ValueError as error:
             notify(_application_value_error_message(error), kind="negative")
+            submit_state["is_submitting"] = False
+            update_submit_button()
             return
         except Exception:
             _logger.exception("Failed to submit application")
@@ -441,38 +486,48 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
                 "Die Bewerbung konnte nicht abgeschickt werden. Bitte versuche es später erneut.",
                 kind="negative",
             )
+            submit_state["is_submitting"] = False
+            update_submit_button()
             return
 
+        submit_state["is_submitting"] = False
+        submit_state["is_submitted"] = True
+        if upload is not None:
+            upload.disable()
+        additional_info_input.disable()
+        update_submit_button()
         notify(
             "Bewerbung abgeschickt.",
             kind="positive",
-            caption=f"Application #{application.id} wurde gespeichert.",
+            caption=f"Bewerbung #{application.id} wurde gespeichert.",
         )
 
     form_classes = "eh-application-panel" if embedded else "eh-application-card"
     with ui.column().classes(form_classes):
-        ui.label("Submit Application").classes("eh-h3")
+        ui.label("Bewerbung einreichen").classes("eh-h3")
 
         upload = ui.upload(
-            label="Resume PDF",
+            label="Lebenslauf als PDF",
             auto_upload=True,
             max_files=1,
             on_upload=handle_upload,
-            on_rejected=lambda _: notify(
-                "Die Datei konnte nicht akzeptiert werden.", kind="negative"
-            ),
+            on_rejected=handle_rejected,
         ).classes("eh-upload w-full")
         upload.props("accept=.pdf,application/pdf")
 
         with ui.column().classes("eh-application-field"):
-            ui.label("Additional information").classes("eh-field-label")
+            ui.label("Zusätzliche Informationen").classes("eh-field-label")
             additional_info_input = ui.textarea(
-                placeholder="Optional notes for the recruiting team",
+                placeholder="Optionale Hinweise für das Recruiting-Team",
             ).classes("eh-input eh-textarea-input w-full")
             additional_info_input.props("outlined autogrow")
 
         with ui.row().classes("eh-application-actions"):
-            action_button("Submit Application", icon="send", on_click=handle_submit)
+            submit_button = action_button(
+                "Bewerbung absenden",
+                icon="send",
+                on_click=handle_submit,
+            )
 
 
 def _submit_application(
@@ -518,6 +573,10 @@ def _application_validation_message(error: ValidationError) -> str:
         return "Bitte lade deinen Lebenslauf als PDF hoch."
     if "candidate_id" in message:
         return "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
+    if "published" in message:
+        return "Diese Stelle ist nicht mehr für Bewerbungen geöffnet."
+    if "already applied" in message:
+        return "Du hast dich bereits auf diese Stelle beworben."
     return "Die Bewerbung konnte nicht validiert werden."
 
 
@@ -534,22 +593,34 @@ def _render_meta_item(icon: str, text: str) -> None:
 
 
 def _current_user_can_apply(posting: JobPostingRead | None = None) -> bool:
+    return _current_candidate_id_for_application(posting) is not None
+
+
+def _current_candidate_id_for_application(
+    posting: JobPostingRead | None = None,
+) -> int | None:
     if not is_authenticated():
         notify("Bitte melde dich als Bewerber an, um dich zu bewerben.", kind="warning")
         ui.navigate.to(_login_path(_jobs_path(posting, apply=True)))
-        return False
+        return None
+
+    if get_role() != ROLE_CANDIDATE:
+        notify("Nur Bewerberkonten können Bewerbungen einreichen.", kind="warning")
+        return None
 
     candidate_id = get_candidate_id()
     if (
-        get_role() != ROLE_CANDIDATE
-        or not isinstance(candidate_id, int)
+        not isinstance(candidate_id, int)
         or isinstance(candidate_id, bool)
         or candidate_id <= 0
     ):
-        notify("Nur Bewerberkonten können Bewerbungen einreichen.", kind="warning")
-        return False
+        notify(
+            "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an.",
+            kind="warning",
+        )
+        return None
 
-    return True
+    return candidate_id
 
 
 def _logout_current_user() -> None:
@@ -583,7 +654,7 @@ def _matches_filters(
         return False
     if department and posting.department.strip().lower() != department:
         return False
-    if location and location not in _searchable_location_text(posting):
+    if location and posting.location.strip().lower() != location:
         return False
     return True
 
@@ -607,10 +678,6 @@ def _searchable_job_text(posting: JobPostingRead) -> str:
         posting.nice_to_have_text or "",
     ]
     return " ".join(parts).lower()
-
-
-def _searchable_location_text(posting: JobPostingRead) -> str:
-    return f"{posting.location} {posting.location_type}".replace("_", "-").lower()
 
 
 def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) -> str:
@@ -638,7 +705,7 @@ def _is_pdf_upload(
 ) -> bool:
     has_pdf_name = filename.lower().endswith(".pdf")
     has_pdf_type = content_type.lower() == "application/pdf"
-    has_pdf_header = content is None or b"%PDF" in content[:1024]
+    has_pdf_header = content is None or content.startswith(b"%PDF-")
     return (has_pdf_name or has_pdf_type) and has_pdf_header
 
 
@@ -661,9 +728,9 @@ def _format_salary(posting: JobPostingRead) -> str | None:
     if salary_min and salary_max:
         return f"{currency} {salary_min} - {salary_max}"
     if salary_min:
-        return f"From {currency} {salary_min}"
+        return f"Ab {currency} {salary_min}"
     if salary_max:
-        return f"Up to {currency} {salary_max}"
+        return f"Bis {currency} {salary_max}"
     return None
 
 
@@ -675,7 +742,7 @@ def _format_money(value: Decimal | None) -> str | None:
 
 def _format_posted(published_at: datetime | None) -> str:
     if published_at is None:
-        return "Published"
+        return "Veröffentlicht"
 
     now = datetime.now(timezone.utc)
     posted_at = published_at
@@ -684,7 +751,7 @@ def _format_posted(published_at: datetime | None) -> str:
 
     days = max((now.date() - posted_at.date()).days, 0)
     if days == 0:
-        return "Posted today"
+        return "Heute veröffentlicht"
     if days == 1:
-        return "Posted 1 day ago"
-    return f"Posted {days} days ago"
+        return "Vor 1 Tag veröffentlicht"
+    return f"Vor {days} Tagen veröffentlicht"

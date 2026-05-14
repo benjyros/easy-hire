@@ -11,6 +11,7 @@ from easyhire.db.models.application import (
     APPLICATION_STATUS_SHORTLISTED,
     APPLICATION_STATUS_SUBMITTED,
 )
+from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.db.repositories import ApplicationRepository
 from easyhire.services.exceptions import NotFoundError, ValidationError
 from easyhire.services.job_posting_service import JobPostingService
@@ -77,6 +78,15 @@ class ApplicationService:
 
         # Let NotFoundError propagate when the target posting does not exist.
         posting = self._job_posting_service.get(session, data.job_posting_id)
+        if posting.status != JOB_STATUS_PUBLISHED:
+            raise ValidationError("job posting must be published")
+        existing_applications = self._repository.get_all(
+            session,
+            job_posting_id=data.job_posting_id,
+            candidate_id=candidate_id,
+        )
+        if existing_applications:
+            raise ValidationError("candidate has already applied to this job posting")
 
         _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         storage_path = _UPLOAD_DIR / f"{uuid.uuid4().hex}.pdf"
