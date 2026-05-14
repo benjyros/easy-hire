@@ -25,6 +25,10 @@ def test_ui_app_exposes_pages(monkeypatch: pytest.MonkeyPatch) -> None:
         assert register.status_code == 200
         assert "Registrieren" in register.text
 
+        dashboard = client.get("/dashboard")
+        assert dashboard.status_code == 200
+        assert "Login" in dashboard.text
+
 
 def test_ui_mount_path_can_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EASYHIRE_UI_MOUNT_PATH", "/ui")

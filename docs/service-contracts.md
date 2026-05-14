@@ -92,6 +92,7 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 | `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
 | `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
+| `list_dashboard_rows(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return HR dashboard rows with application data plus related candidate name and job title |
 | `update_status(session, id, data)` | `Session`, `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
 
 ### Signatures
@@ -106,6 +107,13 @@ def list(
     sort_by: str = "match_score",
     order: str = "desc",
 ) -> list[ApplicationRead]: ...
+def list_dashboard_rows(
+    self,
+    session: Session,
+    job_posting_id: int | None = None,
+    sort_by: str = "match_score",
+    order: str = "desc",
+) -> list[ApplicationDashboardRow]: ...
 def update_status(self, session: Session, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
 ```
 
@@ -114,6 +122,8 @@ The candidate identity for `submit()` is resolved from the authenticated session
 `ApplicationCreate` should contain application-specific text fields only, for example `job_posting_id` and optional `additional_info_text`.
 
 The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, and basic resume metadata if required.
+
+`ApplicationDashboardRow` is an HR-dashboard read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields `candidate_name` and `job_posting_title` so the UI does not query repositories directly.
 
 ### `list()` parameters
 

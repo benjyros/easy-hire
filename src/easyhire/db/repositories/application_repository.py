@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlmodel import Session, select
 
-from easyhire.db.models import Application
+from easyhire.db.models import Application, Candidate, JobPosting
 from easyhire.db.models.application import (
     APPLICATION_STATUS_HIRED,
     APPLICATION_STATUS_INTERVIEW,
@@ -86,6 +86,23 @@ class ApplicationRepository:
             statement = statement.where(Application.candidate_id == candidate_id)
         if status is not None:
             statement = statement.where(Application.status == status)
+
+        statement = statement.order_by(Application.id)
+        return list(session.exec(statement))
+
+    def get_dashboard_rows(
+        self,
+        session: Session,
+        *,
+        job_posting_id: int | None = None,
+    ) -> list[tuple[Application, Candidate, JobPosting]]:
+        statement = (
+            select(Application, Candidate, JobPosting)
+            .join(Candidate, Application.candidate_id == Candidate.id)
+            .join(JobPosting, Application.job_posting_id == JobPosting.id)
+        )
+        if job_posting_id is not None:
+            statement = statement.where(Application.job_posting_id == job_posting_id)
 
         statement = statement.order_by(Application.id)
         return list(session.exec(statement))

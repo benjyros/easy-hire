@@ -42,6 +42,23 @@ class ApplicationRead(SQLModel):
     updated_at: datetime
 
 
+class ApplicationDashboardRow(SQLModel):
+    """HR-dashboard representation of an application with related display data."""
+
+    id: int
+    candidate_id: int
+    candidate_name: str
+    job_posting_id: int
+    job_posting_title: str
+    resume_original_filename: str
+    resume_uploaded_at: datetime
+    additional_info_text: str | None = None
+    match_score: int | None = None
+    status: str
+    submitted_at: datetime
+    updated_at: datetime
+
+
 class ApplicationStatusUpdate(SQLModel):
     """Payload for updating the pipeline status of an application."""
 

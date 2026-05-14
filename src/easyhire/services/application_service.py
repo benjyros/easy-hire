@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import uuid
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from easyhire.services.matching_service import MatchingService
 from easyhire.services.resume_text import extract_pdf_text
 from easyhire.services.schemas.application import (
     ApplicationCreate,
+    ApplicationDashboardRow,
     ApplicationRead,
     ApplicationStatusUpdate,
     ResumeUpload,
@@ -149,6 +152,40 @@ class ApplicationService:
 
         return [self._to_read(a) for a in sorted_rows]
 
+    def list_dashboard_rows(
+        self,
+        session: Session,
+        job_posting_id: int | None = None,
+        sort_by: str = "match_score",
+        order: str = "desc",
+    ) -> list[ApplicationDashboardRow]:
+        self._validate_sort_by(sort_by)
+        self._validate_order(order)
+
+        rows = [
+            self._to_dashboard_row(application, candidate, posting)
+            for application, candidate, posting in self._repository.get_dashboard_rows(
+                session,
+                job_posting_id=job_posting_id,
+            )
+        ]
+        reverse = order == "desc"
+
+        if sort_by == "match_score":
+            with_score = [row for row in rows if row.match_score is not None]
+            without_score = [row for row in rows if row.match_score is None]
+            by_id = sorted(with_score, key=lambda row: row.id)
+            with_score_sorted = sorted(
+                by_id,
+                key=lambda row: row.match_score,
+                reverse=reverse,
+            )
+            without_score_sorted = sorted(without_score, key=lambda row: row.id)
+            return [*with_score_sorted, *without_score_sorted]
+
+        by_id = sorted(rows, key=lambda row: row.id)
+        return sorted(by_id, key=lambda row: row.submitted_at, reverse=reverse)
+
     def update_status(
         self,
         session: Session,
@@ -167,6 +204,23 @@ class ApplicationService:
     @staticmethod
     def _to_read(application) -> ApplicationRead:
         return ApplicationRead.model_validate(application, from_attributes=True)
+
+    @staticmethod
+    def _to_dashboard_row(application, candidate, posting) -> ApplicationDashboardRow:
+        return ApplicationDashboardRow(
+            id=application.id,
+            candidate_id=application.candidate_id,
+            candidate_name=candidate.full_name,
+            job_posting_id=application.job_posting_id,
+            job_posting_title=posting.title,
+            resume_original_filename=application.resume_original_filename,
+            resume_uploaded_at=application.resume_uploaded_at,
+            additional_info_text=application.additional_info_text,
+            match_score=application.match_score,
+            status=application.status,
+            submitted_at=application.submitted_at,
+            updated_at=application.updated_at,
+        )
 
     @staticmethod
     def _validate_status(status: str) -> None:

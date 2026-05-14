@@ -38,16 +38,21 @@ def _seed_hr(session: Session) -> int:
     return account.id
 
 
-def _seed_candidate(session: Session) -> int:
+def _seed_candidate(
+    session: Session,
+    *,
+    email: str = "cand@example.com",
+    full_name: str = "Test Candidate",
+) -> int:
     account = UserAccount(
-        email="cand@example.com",
+        email=email,
         password_hash="x",
         role=ROLE_CANDIDATE,
     )
     session.add(account)
     session.commit()
     session.refresh(account)
-    candidate = Candidate(user_account_id=account.id, full_name="Test Candidate")
+    candidate = Candidate(user_account_id=account.id, full_name=full_name)
     session.add(candidate)
     session.commit()
     session.refresh(candidate)
@@ -186,6 +191,76 @@ def test_list_filters_by_job_posting_and_sorts_with_none_last(
     assert [a.id for a in job_2] == [app4_id, app3_id]
 
     assert svc.list(in_memory_session, job_posting_id=999) == []
+
+
+def test_list_dashboard_rows_joins_candidate_and_job_posting_data(
+    in_memory_session: Session,
+) -> None:
+    """list_dashboard_rows() returns application fields with related display data."""
+    hr_id = _seed_hr(in_memory_session)
+    candidate_1 = _seed_candidate(
+        in_memory_session,
+        email="candidate-1@example.com",
+        full_name="Amina Keller",
+    )
+    candidate_2 = _seed_candidate(
+        in_memory_session,
+        email="candidate-2@example.com",
+        full_name="Noah Meier",
+    )
+    job_1 = _seed_posting(in_memory_session, hr_id)
+
+    posting_2 = JobPosting(
+        created_by_user_account_id=hr_id,
+        title="Data Analyst",
+        department="Analytics",
+        location="Basel",
+        description="Analyze hiring data.",
+        requirements_text="SQL Python reporting",
+        status=JOB_STATUS_PUBLISHED,
+    )
+    in_memory_session.add(posting_2)
+    in_memory_session.commit()
+    in_memory_session.refresh(posting_2)
+    job_2 = posting_2.id
+
+    applications = [
+        Application(
+            candidate_id=candidate_1,
+            job_posting_id=job_1,
+            resume_original_filename="amina.pdf",
+            resume_storage_path="data/uploads/amina.pdf",
+            match_score=72,
+            status="submitted",
+        ),
+        Application(
+            candidate_id=candidate_2,
+            job_posting_id=job_2,
+            resume_original_filename="noah.pdf",
+            resume_storage_path="data/uploads/noah.pdf",
+            match_score=91,
+            status="shortlisted",
+        ),
+    ]
+    for application in applications:
+        in_memory_session.add(application)
+    in_memory_session.commit()
+
+    svc = ApplicationService()
+
+    rows = svc.list_dashboard_rows(in_memory_session)
+    assert [row.candidate_name for row in rows] == ["Noah Meier", "Amina Keller"]
+    assert rows[0].job_posting_title == "Data Analyst"
+    assert rows[0].match_score == 91
+    assert rows[0].status == "shortlisted"
+    assert rows[0].resume_original_filename == "noah.pdf"
+
+    filtered_rows = svc.list_dashboard_rows(
+        in_memory_session,
+        job_posting_id=job_1,
+    )
+    assert len(filtered_rows) == 1
+    assert filtered_rows[0].candidate_name == "Amina Keller"
 
 
 def test_submit_unlinks_resume_pdf_when_repository_create_fails(

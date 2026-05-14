@@ -6,6 +6,7 @@ from easyhire.services.matching_service import MatchingService
 from easyhire.services.exceptions import NotFoundError, ValidationError
 from easyhire.services.schemas import (
     ApplicationCreate,
+    ApplicationDashboardRow,
     ApplicationRead,
     ApplicationStatusUpdate,
     JobPostingCreate,
@@ -24,6 +25,7 @@ __all__ = [
     "NotFoundError",
     "ValidationError",
     "ApplicationCreate",
+    "ApplicationDashboardRow",
     "ApplicationRead",
     "ApplicationStatusUpdate",
     "ResumeUpload",
