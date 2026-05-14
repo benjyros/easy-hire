@@ -163,8 +163,13 @@ class ApplicationService:
         self._validate_order(order)
 
         rows = [
-            self._to_dashboard_row(application, candidate, posting)
-            for application, candidate, posting in self._repository.get_dashboard_rows(
+            self._to_dashboard_row(application, candidate, posting, user_account)
+            for (
+                application,
+                candidate,
+                posting,
+                user_account,
+            ) in self._repository.get_dashboard_rows(
                 session,
                 job_posting_id=job_posting_id,
             )
@@ -206,11 +211,19 @@ class ApplicationService:
         return ApplicationRead.model_validate(application, from_attributes=True)
 
     @staticmethod
-    def _to_dashboard_row(application, candidate, posting) -> ApplicationDashboardRow:
+    def _to_dashboard_row(
+        application,
+        candidate,
+        posting,
+        user_account,
+    ) -> ApplicationDashboardRow:
         return ApplicationDashboardRow(
             id=application.id,
             candidate_id=application.candidate_id,
             candidate_name=candidate.full_name,
+            candidate_email=user_account.email,
+            candidate_phone=candidate.phone,
+            candidate_linkedin_url=candidate.linkedin_url,
             job_posting_id=application.job_posting_id,
             job_posting_title=posting.title,
             resume_original_filename=application.resume_original_filename,

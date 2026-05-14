@@ -3,17 +3,17 @@ from urllib.parse import quote
 from fastapi.responses import RedirectResponse
 from nicegui import ui
 
-from easyhire.core.session_state import is_authenticated
+from easyhire.core.session_state import get_role, is_authenticated
 from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.db.session import get_session
 from easyhire.services import AuthService
-from easyhire.ui.components import action_button, auth_navigation, notify
+from easyhire.ui.components import action_button, easyhire_brand, notify
 from easyhire.ui.theme import apply_theme
 
 _auth_service = AuthService()
 _is_auth_pages_registered = False
 
-_ROLE_OPTIONS = {
+_AUTH_ROLE_OPTIONS = {
     ROLE_CANDIDATE: "Bewerber",
     ROLE_HR_MANAGER: "HR/Firma",
 }
@@ -39,7 +39,7 @@ def register_auth_pages() -> None:
     def login_page(redirect_to: str = "/") -> None | RedirectResponse:
         redirect_path = _safe_redirect_path(redirect_to)
         if is_authenticated():
-            return RedirectResponse(redirect_path)
+            return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
 
         apply_theme()
 
@@ -52,7 +52,7 @@ def register_auth_pages() -> None:
 
             try:
                 with get_session() as session:
-                    _auth_service.login(
+                    authenticated_user = _auth_service.login(
                         session,
                         email=email_input.value or "",
                         password=password_input.value or "",
@@ -62,55 +62,66 @@ def register_auth_pages() -> None:
                 return
 
             notify("Login erfolgreich.", kind="positive")
-            _navigate_after_auth(redirect_path)
+            _navigate_after_auth(
+                _post_login_redirect(redirect_path, authenticated_user.role)
+            )
 
-        with ui.column().classes("eh-page-shell"):
-            auth_navigation()
+        with ui.column().classes("eh-auth-page"):
+            with ui.column().classes("eh-auth-card"):
+                _render_auth_brand()
 
-            with ui.column().classes("eh-card eh-section"):
-                ui.label("Login").classes("eh-h1")
-                ui.label("Melde dich mit deinem EasyHire-Konto an.").classes(
-                    "eh-body eh-text-muted"
-                )
+                with ui.column().classes("eh-auth-form"):
+                    email_input = _auth_text_input("E-Mail", "email@beispiel.ch")
+                    password_input = _auth_text_input(
+                        "Passwort",
+                        "********",
+                        password=True,
+                    )
+                    password_input.on("keydown.enter", handle_login)
 
-                email_input = _text_input("E-Mail")
-                password_input = _text_input("Passwort", password=True)
-                password_input.on("keydown.enter", handle_login)
-
-                with ui.row().classes("gap-3 flex-wrap"):
-                    action_button("Login", icon="login", on_click=handle_login)
                     action_button(
-                        "Registrieren",
-                        variant="outline",
-                        icon="person_add",
+                        "Einloggen",
+                        on_click=handle_login,
+                    ).classes("eh-auth-submit-button")
+                    action_button(
+                        "Noch kein Konto? Registrieren",
+                        variant="ghost",
                         on_click=lambda: ui.navigate.to(
                             _auth_path("/register", redirect_path)
                         ),
-                    )
+                    ).classes("eh-auth-secondary-button")
+                    _render_auth_back_link()
 
     @ui.page("/register")
     def register_page(redirect_to: str = "/") -> None | RedirectResponse:
         redirect_path = _safe_redirect_path(redirect_to)
         if is_authenticated():
-            return RedirectResponse(redirect_path)
+            return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
 
         apply_theme()
 
         email_input = None
         password_input = None
-        role_select = None
+        role_toggle = None
+        full_name_field = None
         full_name_input = None
 
         def sync_candidate_fields() -> None:
-            assert role_select is not None
+            assert role_toggle is not None
+            assert full_name_field is not None
             assert full_name_input is not None
-            full_name_input.visible = role_select.value == ROLE_CANDIDATE
+            full_name_field.visible = role_toggle.value == ROLE_CANDIDATE
 
         def handle_registration() -> None:
             assert email_input is not None
             assert password_input is not None
-            assert role_select is not None
+            assert role_toggle is not None
             assert full_name_input is not None
+
+            selected_role = role_toggle.value or ROLE_CANDIDATE
+            full_name = full_name_input.value or None
+            if selected_role != ROLE_CANDIDATE:
+                full_name = None
 
             try:
                 with get_session() as session:
@@ -118,73 +129,113 @@ def register_auth_pages() -> None:
                         session,
                         email=email_input.value or "",
                         password=password_input.value or "",
-                        role=role_select.value or ROLE_CANDIDATE,
-                        full_name=full_name_input.value or None,
+                        role=selected_role,
+                        full_name=full_name,
                     )
             except ValueError as error:
                 _show_auth_error(error)
                 return
 
             notify("Registrierung erfolgreich.", kind="positive")
-            _navigate_after_auth(redirect_path)
+            _navigate_after_auth(_post_login_redirect(redirect_path, selected_role))
 
-        with ui.column().classes("eh-page-shell"):
-            auth_navigation()
+        with ui.column().classes("eh-auth-page"):
+            with ui.column().classes("eh-auth-card"):
+                _render_auth_brand()
 
-            with ui.column().classes("eh-card eh-section"):
-                ui.label("Registrieren").classes("eh-h1")
-                ui.label("Erstelle ein Konto als Bewerber oder HR/Firma.").classes(
-                    "eh-body eh-text-muted"
-                )
+                with ui.column().classes("eh-auth-form"):
+                    ui.label("Registrieren als").classes("eh-auth-field-label")
+                    role_toggle = ui.toggle(
+                        _AUTH_ROLE_OPTIONS,
+                        value=ROLE_CANDIDATE,
+                        on_change=lambda _: sync_candidate_fields(),
+                    ).classes("eh-auth-role-toggle")
+                    role_toggle.props("unelevated no-caps spread")
 
-                email_input = _text_input("E-Mail")
-                password_input = _text_input("Passwort", password=True)
-                role_select = ui.select(
-                    _ROLE_OPTIONS,
-                    label="Account-Typ",
-                    value=ROLE_CANDIDATE,
-                    on_change=lambda _: sync_candidate_fields(),
-                ).classes("eh-input w-full")
-                role_select.props("outlined")
+                    full_name_field, full_name_input = _auth_text_field(
+                        "Vollständiger Name",
+                        "Anna Muster",
+                    )
+                    _, email_input = _auth_text_field("E-Mail", "email@beispiel.ch")
+                    _, password_input = _auth_text_field(
+                        "Passwort",
+                        "********",
+                        password=True,
+                    )
+                    full_name_input.on("keydown.enter", handle_registration)
+                    password_input.on("keydown.enter", handle_registration)
+                    sync_candidate_fields()
 
-                full_name_input = _text_input("Vollständiger Name")
-                full_name_input.on("keydown.enter", handle_registration)
-                password_input.on("keydown.enter", handle_registration)
-                sync_candidate_fields()
-
-                with ui.row().classes("gap-3 flex-wrap"):
                     action_button(
                         "Registrieren",
-                        icon="person_add",
                         on_click=handle_registration,
-                    )
+                    ).classes("eh-auth-submit-button")
                     action_button(
-                        "Login",
-                        variant="outline",
-                        icon="login",
+                        "Schon ein Konto? Einloggen",
+                        variant="ghost",
                         on_click=lambda: ui.navigate.to(
                             _auth_path("/login", redirect_path)
                         ),
-                    )
+                    ).classes("eh-auth-secondary-button")
+                    _render_auth_back_link()
 
 
-def _text_input(label: str, *, password: bool = False):
-    input_element = ui.input(
-        label,
-        password=password,
-        password_toggle_button=password,
-    ).classes("eh-input w-full")
-    input_element.props("outlined")
+def _render_auth_brand() -> None:
+    with ui.column().classes("eh-auth-brand-panel"):
+        easyhire_brand("KI-gestützte Recruiting-Plattform", variant="auth")
+
+
+def _render_auth_back_link() -> None:
+    action_button(
+        "Zurück zur Startseite",
+        variant="ghost",
+        icon="arrow_back",
+        on_click=lambda: ui.navigate.to("/"),
+    ).classes("eh-auth-back-link")
+
+
+def _auth_text_input(label: str, placeholder: str, *, password: bool = False):
+    _, input_element = _auth_text_field(label, placeholder, password=password)
     return input_element
 
 
+def _auth_text_field(label: str, placeholder: str, *, password: bool = False):
+    with ui.column().classes("eh-auth-field") as field:
+        ui.label(label).classes("eh-auth-field-label")
+        input_element = ui.input(
+            placeholder=placeholder,
+            password=password,
+            password_toggle_button=password,
+        ).classes("eh-input eh-auth-input")
+        input_element.props("outlined")
+    return field, input_element
+
+
 def _show_auth_error(error: ValueError) -> None:
-    message = _AUTH_ERROR_MESSAGES.get(str(error), "Die Eingaben konnten nicht verarbeitet werden.")
+    message = _AUTH_ERROR_MESSAGES.get(
+        str(error),
+        "Die Eingaben konnten nicht verarbeitet werden.",
+    )
     notify(message, kind="negative")
 
 
 def _navigate_after_auth(redirect_to: str) -> None:
     ui.navigate.to(redirect_to)
+
+
+def _post_login_redirect(redirect_to: str, role: str | None) -> str:
+    if role == ROLE_HR_MANAGER:
+        if _is_dashboard_path(redirect_to):
+            return redirect_to
+        return "/dashboard"
+
+    if redirect_to != "/" and not _is_dashboard_path(redirect_to):
+        return redirect_to
+    return "/"
+
+
+def _is_dashboard_path(path: str) -> bool:
+    return path == "/dashboard" or path.startswith("/dashboard?")
 
 
 def _auth_path(path: str, redirect_to: str) -> str:

@@ -48,6 +48,9 @@ class ApplicationDashboardRow(SQLModel):
     id: int
     candidate_id: int
     candidate_name: str
+    candidate_email: str
+    candidate_phone: str | None = None
+    candidate_linkedin_url: str | None = None
     job_posting_id: int
     job_posting_title: str
     resume_original_filename: str

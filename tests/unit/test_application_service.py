@@ -43,6 +43,8 @@ def _seed_candidate(
     *,
     email: str = "cand@example.com",
     full_name: str = "Test Candidate",
+    phone: str | None = None,
+    linkedin_url: str | None = None,
 ) -> int:
     account = UserAccount(
         email=email,
@@ -52,7 +54,12 @@ def _seed_candidate(
     session.add(account)
     session.commit()
     session.refresh(account)
-    candidate = Candidate(user_account_id=account.id, full_name=full_name)
+    candidate = Candidate(
+        user_account_id=account.id,
+        full_name=full_name,
+        phone=phone,
+        linkedin_url=linkedin_url,
+    )
     session.add(candidate)
     session.commit()
     session.refresh(candidate)
@@ -202,11 +209,13 @@ def test_list_dashboard_rows_joins_candidate_and_job_posting_data(
         in_memory_session,
         email="candidate-1@example.com",
         full_name="Amina Keller",
+        phone="+41 44 111 22 33",
     )
     candidate_2 = _seed_candidate(
         in_memory_session,
         email="candidate-2@example.com",
         full_name="Noah Meier",
+        linkedin_url="https://linkedin.example/noah",
     )
     job_1 = _seed_posting(in_memory_session, hr_id)
 
@@ -250,6 +259,8 @@ def test_list_dashboard_rows_joins_candidate_and_job_posting_data(
 
     rows = svc.list_dashboard_rows(in_memory_session)
     assert [row.candidate_name for row in rows] == ["Noah Meier", "Amina Keller"]
+    assert rows[0].candidate_email == "candidate-2@example.com"
+    assert rows[0].candidate_linkedin_url == "https://linkedin.example/noah"
     assert rows[0].job_posting_title == "Data Analyst"
     assert rows[0].match_score == 91
     assert rows[0].status == "shortlisted"
@@ -261,6 +272,8 @@ def test_list_dashboard_rows_joins_candidate_and_job_posting_data(
     )
     assert len(filtered_rows) == 1
     assert filtered_rows[0].candidate_name == "Amina Keller"
+    assert filtered_rows[0].candidate_email == "candidate-1@example.com"
+    assert filtered_rows[0].candidate_phone == "+41 44 111 22 33"
 
 
 def test_submit_unlinks_resume_pdf_when_repository_create_fails(

@@ -26,11 +26,14 @@ from easyhire.db.session import get_session
 from easyhire.services import (
     ApplicationDashboardRow,
     ApplicationService,
+    ApplicationStatusUpdate,
     AuthService,
     JobPostingRead,
     JobPostingService,
+    NotFoundError,
+    ValidationError,
 )
-from easyhire.ui.components import action_button, notify
+from easyhire.ui.components import action_button, easyhire_brand, notify
 from easyhire.ui.theme import apply_theme
 
 _logger = logging.getLogger(__name__)
@@ -87,6 +90,8 @@ def register_dashboard_page() -> None:
         current_view = (
             view if view in _VALID_DASHBOARD_VIEWS else _DEFAULT_DASHBOARD_VIEW
         )
+        if selected_application_id is not None:
+            current_view = "applicants"
 
         if not is_authenticated():
             redirect_to = _dashboard_path(
@@ -119,6 +124,14 @@ def register_dashboard_page() -> None:
                 rows, postings = data
                 selected_row = _find_dashboard_row(rows, selected_application_id)
 
+                if selected_row is not None:
+                    _render_applicant_detail_page(
+                        selected_row,
+                        selected_job_id=selected_job_id,
+                        sort_order=sort_order,
+                    )
+                    return None
+
                 _render_stats(rows, postings)
                 _render_tabs(current_view)
 
@@ -131,9 +144,6 @@ def register_dashboard_page() -> None:
                     selected_job_id=selected_job_id,
                     sort_order=sort_order,
                 )
-
-                if selected_row is not None:
-                    _render_application_detail(selected_row)
 
                 _render_applications_table(
                     rows,
@@ -173,14 +183,7 @@ def _load_dashboard_data(
 def _render_dashboard_header() -> None:
     with ui.element("header").classes("eh-dashboard-header"):
         with ui.row().classes("eh-dashboard-container eh-dashboard-nav"):
-            with ui.row().classes("eh-dashboard-brand"):
-                with ui.element("div").classes("eh-dashboard-logo-mark"):
-                    ui.icon("business_center").classes("eh-dashboard-logo-icon")
-                with ui.column().classes("eh-dashboard-brand-copy"):
-                    ui.label("EasyHire").classes("eh-dashboard-brand-title")
-                    ui.label("HR Manager Dashboard").classes(
-                        "eh-dashboard-brand-subtitle"
-                    )
+            easyhire_brand("HR Manager Dashboard")
 
             action_button(
                 "Logout",
@@ -402,30 +405,223 @@ def _render_controls(
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
 
-def _render_application_detail(row: ApplicationDashboardRow) -> None:
-    with ui.column().classes("eh-dashboard-detail-card"):
-        with ui.row().classes("eh-dashboard-detail-header"):
-            with ui.column().classes("eh-dashboard-detail-title-group"):
-                ui.label(row.candidate_name).classes("eh-h3")
-                ui.label(row.job_posting_title).classes("eh-body eh-text-muted")
+def _render_applicant_detail_page(
+    row: ApplicationDashboardRow,
+    *,
+    selected_job_id: int | None,
+    sort_order: str,
+) -> None:
+    with ui.column().classes("eh-applicant-detail-page"):
+        action_button(
+            "Back to Dashboard",
+            variant="outline",
+            icon="arrow_back",
+            on_click=lambda: ui.navigate.to(
+                _dashboard_path(
+                    job_posting_id=selected_job_id,
+                    order=sort_order,
+                    view="applicants",
+                )
+            ),
+        ).classes("eh-applicant-back-button")
+
+        with ui.row().classes("eh-applicant-hero"):
+            with ui.element("div").classes("eh-applicant-avatar"):
+                ui.label(_candidate_initials(row.candidate_name))
+            with ui.column().classes("eh-applicant-hero-copy"):
+                ui.label(row.candidate_name).classes("eh-applicant-name")
+                ui.label(f"Applied for: {row.job_posting_title}").classes(
+                    "eh-applicant-subtitle"
+                )
+
+        with ui.element("section").classes("eh-applicant-layout"):
+            with ui.column().classes("eh-applicant-main-column"):
+                _render_ai_match_card(row)
+                _render_skills_breakdown_card(row)
+                _render_cv_preview_card(row)
+
+            with ui.column().classes("eh-applicant-side-column"):
+                _render_contact_information_card(row)
+                _render_current_status_card(row)
+                _render_application_actions_card(
+                    row,
+                    selected_job_id=selected_job_id,
+                    sort_order=sort_order,
+                )
+                _render_hr_notes_card(row)
+
+
+def _render_ai_match_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("AI Match Score")
+        with ui.row().classes("eh-applicant-score-body"):
+            with ui.column().classes("eh-applicant-score-copy"):
+                ui.label(_format_match_score(row.match_score)).classes(
+                    "eh-applicant-score-value"
+                )
+                ui.label(_match_quality_label(row.match_score)).classes(
+                    f"eh-applicant-match-pill {_match_quality_class(row.match_score)}"
+                )
+            with ui.column().classes("eh-applicant-progress-column"):
+                ui.label("Overall Match Score").classes("eh-applicant-muted-label")
+                _render_progress_bar(row.match_score)
+
+
+def _render_skills_breakdown_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header(
+            "Skills Breakdown",
+            "Current matching service stores the overall score only",
+        )
+        with ui.column().classes("eh-applicant-card-body"):
+            _render_progress_metric("Overall resume-to-job match", row.match_score)
+            with ui.column().classes("eh-applicant-unavailable-panel"):
+                ui.icon("analytics")
+                ui.label("Detailed skill analysis is not available yet.").classes(
+                    "eh-applicant-unavailable-title"
+                )
+                ui.label(
+                    "The service contract currently exposes only the stored match score."
+                ).classes("eh-body eh-text-muted")
+
+            if row.additional_info_text:
+                with ui.column().classes("eh-applicant-note-panel"):
+                    ui.label("Candidate additional information").classes(
+                        "eh-applicant-muted-label"
+                    )
+                    ui.label(row.additional_info_text).classes("eh-body")
+
+
+def _render_cv_preview_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        with ui.row().classes("eh-applicant-card-header"):
+            with ui.column().classes("eh-applicant-card-title-group"):
+                ui.label("CV Preview").classes("eh-applicant-card-title")
+                ui.label(row.resume_original_filename).classes("eh-applicant-subtitle")
+            action_button(
+                "Download",
+                variant="outline",
+                icon="download",
+                on_click=_show_resume_download_unavailable,
+            ).classes("eh-applicant-download-button")
+
+        with ui.column().classes("eh-applicant-cv-preview"):
+            ui.icon("description").classes("eh-applicant-cv-icon")
+            ui.label("CV Document Preview").classes("eh-applicant-unavailable-title")
+            ui.label("[PDF viewer would be displayed here]").classes(
+                "eh-body eh-text-muted"
+            )
+
+
+def _render_contact_information_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("Contact Information")
+        with ui.column().classes("eh-applicant-card-body"):
+            _render_contact_item("Email", row.candidate_email)
+            _render_contact_item("Phone", row.candidate_phone or "Not available")
+            _render_contact_item(
+                "LinkedIn",
+                row.candidate_linkedin_url or "Not available",
+            )
+            with ui.element("div").classes("eh-applicant-divider"):
+                pass
+            _render_contact_item("Applied Date", _format_date(row.submitted_at))
+            _render_contact_item("Resume Uploaded", _format_date(row.resume_uploaded_at))
+            _render_contact_item("Application ID", f"#{row.id}")
+
+
+def _render_current_status_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("Current Status")
+        with ui.column().classes("eh-applicant-centered-body"):
             _render_status_badge(row.status)
 
-        with ui.element("div").classes("eh-dashboard-detail-grid"):
-            _render_detail_item("Match score", _format_match_score(row.match_score))
-            _render_detail_item("Submitted", _format_date(row.submitted_at))
-            _render_detail_item("Resume", row.resume_original_filename)
-            _render_detail_item("Application ID", f"#{row.id}")
 
-        if row.additional_info_text:
-            with ui.column().classes("eh-dashboard-detail-note"):
-                ui.label("Additional information").classes("eh-dashboard-detail-label")
-                ui.label(row.additional_info_text).classes("eh-body")
+def _render_application_actions_card(
+    row: ApplicationDashboardRow,
+    *,
+    selected_job_id: int | None,
+    sort_order: str,
+) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("Actions")
+        with ui.column().classes("eh-applicant-action-body"):
+            action_button(
+                "Accept",
+                icon="check",
+                on_click=lambda: _update_application_status(
+                    row.id,
+                    APPLICATION_STATUS_HIRED,
+                    selected_job_id=selected_job_id,
+                    sort_order=sort_order,
+                ),
+            ).classes("eh-applicant-action-button")
+            action_button(
+                "Shortlist",
+                variant="outline",
+                icon="star",
+                on_click=lambda: _update_application_status(
+                    row.id,
+                    APPLICATION_STATUS_SHORTLISTED,
+                    selected_job_id=selected_job_id,
+                    sort_order=sort_order,
+                ),
+            ).classes("eh-applicant-action-button")
+            action_button(
+                "Reject",
+                variant="outline",
+                icon="close",
+                on_click=lambda: _update_application_status(
+                    row.id,
+                    APPLICATION_STATUS_REJECTED,
+                    selected_job_id=selected_job_id,
+                    sort_order=sort_order,
+                ),
+            ).classes("eh-applicant-action-button eh-applicant-reject-button")
 
 
-def _render_detail_item(label: str, value: str) -> None:
-    with ui.column().classes("eh-dashboard-detail-item"):
-        ui.label(label).classes("eh-dashboard-detail-label")
-        ui.label(value).classes("eh-dashboard-detail-value")
+def _render_hr_notes_card(row: ApplicationDashboardRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("HR Notes", "Internal notes are not stored yet")
+        with ui.column().classes("eh-applicant-action-body"):
+            textarea = ui.textarea(
+                placeholder="Add your notes here...",
+            ).classes("eh-input eh-applicant-notes-input")
+            textarea.props("outlined")
+            action_button(
+                "Save Notes",
+                on_click=_show_hr_notes_unavailable,
+            ).classes("eh-applicant-action-button")
+
+
+def _render_applicant_card_header(title: str, subtitle: str | None = None) -> None:
+    with ui.row().classes("eh-applicant-card-header"):
+        with ui.column().classes("eh-applicant-card-title-group"):
+            ui.label(title).classes("eh-applicant-card-title")
+            if subtitle:
+                ui.label(subtitle).classes("eh-applicant-subtitle")
+
+
+def _render_contact_item(label: str, value: str) -> None:
+    with ui.column().classes("eh-applicant-contact-item"):
+        ui.label(label).classes("eh-applicant-muted-label")
+        ui.label(value).classes("eh-applicant-contact-value")
+
+
+def _render_progress_metric(label: str, score: int | None) -> None:
+    with ui.column().classes("eh-applicant-progress-metric"):
+        with ui.row().classes("eh-applicant-progress-label-row"):
+            ui.label(label).classes("eh-applicant-muted-label")
+            ui.label(_format_match_score(score)).classes("eh-applicant-progress-value")
+        _render_progress_bar(score)
+
+
+def _render_progress_bar(score: int | None) -> None:
+    bounded_score = _bounded_score(score)
+    with ui.element("div").classes("eh-applicant-progress-track"):
+        ui.element("div").classes("eh-applicant-progress-fill").style(
+            f"width: {bounded_score}%;"
+        )
 
 
 def _render_applications_table(
@@ -554,6 +750,9 @@ def _dashboard_path(
     application_id: int | None = None,
     view: str = _DEFAULT_DASHBOARD_VIEW,
 ) -> str:
+    if application_id is not None:
+        view = "applicants"
+
     query = {}
     if view != _DEFAULT_DASHBOARD_VIEW:
         query["view"] = view
@@ -575,12 +774,26 @@ def _login_path(redirect_to: str) -> str:
 def _logout_current_user() -> None:
     AuthService().logout()
     notify("Du wurdest abgemeldet.", kind="positive")
-    ui.navigate.to("/login")
+    ui.navigate.to("/")
 
 
 def _show_job_editor_unavailable() -> None:
     notify(
         "The job posting editor is not implemented yet.",
+        kind="info",
+    )
+
+
+def _show_resume_download_unavailable() -> None:
+    notify(
+        "Resume download is not available from the current service contract.",
+        kind="info",
+    )
+
+
+def _show_hr_notes_unavailable() -> None:
+    notify(
+        "HR notes are not stored in the current data model yet.",
         kind="info",
     )
 
@@ -595,10 +808,86 @@ def _preview_job_posting(posting: JobPostingRead) -> None:
     ui.navigate.to(f"/jobs?job_id={posting.id}")
 
 
+def _update_application_status(
+    application_id: int,
+    status: str,
+    *,
+    selected_job_id: int | None,
+    sort_order: str,
+) -> None:
+    try:
+        with get_session() as session:
+            _application_service.update_status(
+                session,
+                application_id,
+                ApplicationStatusUpdate(status=status),
+            )
+    except NotFoundError:
+        notify("Diese Bewerbung wurde nicht gefunden.", kind="negative")
+        return
+    except ValidationError:
+        notify("Dieser Status ist nicht gültig.", kind="negative")
+        return
+    except Exception:
+        _logger.exception("Failed to update application status")
+        notify(
+            "Der Bewerbungsstatus konnte nicht aktualisiert werden.",
+            kind="negative",
+        )
+        return
+
+    notify("Bewerbungsstatus aktualisiert.", kind="positive")
+    ui.navigate.to(
+        _dashboard_path(
+            job_posting_id=selected_job_id,
+            order=sort_order,
+            application_id=application_id,
+            view="applicants",
+        )
+    )
+
+
 def _format_match_score(score: int | None) -> str:
     if score is None:
         return "Pending"
     return f"{score}%"
+
+
+def _bounded_score(score: int | None) -> int:
+    if score is None:
+        return 0
+    return max(0, min(score, 100))
+
+
+def _match_quality_label(score: int | None) -> str:
+    if score is None:
+        return "Pending Review"
+    if score >= 85:
+        return "Excellent Match"
+    if score >= 70:
+        return "Strong Match"
+    if score >= 50:
+        return "Needs Review"
+    return "Low Match"
+
+
+def _match_quality_class(score: int | None) -> str:
+    if score is None:
+        return "pending"
+    if score >= 70:
+        return "positive"
+    if score >= 50:
+        return "warning"
+    return "negative"
+
+
+def _candidate_initials(name: str) -> str:
+    parts = [part for part in name.strip().split() if part]
+    if not parts:
+        return "?"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return f"{parts[0][0]}{parts[-1][0]}".upper()
 
 
 def _format_date(value: datetime) -> str:

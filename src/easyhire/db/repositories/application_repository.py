@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlmodel import Session, select
 
-from easyhire.db.models import Application, Candidate, JobPosting
+from easyhire.db.models import Application, Candidate, JobPosting, UserAccount
 from easyhire.db.models.application import (
     APPLICATION_STATUS_HIRED,
     APPLICATION_STATUS_INTERVIEW,
@@ -95,11 +95,12 @@ class ApplicationRepository:
         session: Session,
         *,
         job_posting_id: int | None = None,
-    ) -> list[tuple[Application, Candidate, JobPosting]]:
+    ) -> list[tuple[Application, Candidate, JobPosting, UserAccount]]:
         statement = (
-            select(Application, Candidate, JobPosting)
+            select(Application, Candidate, JobPosting, UserAccount)
             .join(Candidate, Application.candidate_id == Candidate.id)
             .join(JobPosting, Application.job_posting_id == JobPosting.id)
+            .join(UserAccount, Candidate.user_account_id == UserAccount.id)
         )
         if job_posting_id is not None:
             statement = statement.where(Application.job_posting_id == job_posting_id)
