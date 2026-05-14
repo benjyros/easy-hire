@@ -4,11 +4,13 @@ import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
 from easyhire.db.models import Application, Candidate, JobPosting, UserAccount
+from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.services import (
     ApplicationCreate,
     ApplicationService,
     ResumeUpload,
+    ValidationError,
 )
 from easyhire.services import application_service as application_service_module
 
@@ -60,6 +62,7 @@ def _seed_posting(session: Session, hr_id: int) -> int:
         location="Zurich",
         description="Python developer with FastAPI and SQLModel.",
         requirements_text="Python FastAPI SQLModel testing",
+        status=JOB_STATUS_PUBLISHED,
     )
     session.add(posting)
     session.commit()
@@ -203,6 +206,9 @@ def test_submit_unlinks_resume_pdf_when_repository_create_fails(
     posting_id = _seed_posting(in_memory_session, hr_id)
 
     class _BoomRepository:
+        def get_all(self, *args, **kwargs):
+            return []
+
         def create(self, *args, **kwargs):
             raise RuntimeError("boom")
 
@@ -212,6 +218,75 @@ def test_submit_unlinks_resume_pdf_when_repository_create_fails(
         svc.submit(
             in_memory_session,
             ApplicationCreate(job_posting_id=posting_id, additional_info_text="x"),
+            ResumeUpload(filename="r.pdf", content=b"%PDF-1.7\nfake"),
+            candidate_id=candidate_id,
+        )
+
+    assert list(tmp_path.glob("*.pdf")) == []
+
+
+def test_submit_rejects_unpublished_job_posting(
+    in_memory_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """submit() only accepts applications for published job postings."""
+    monkeypatch.setattr(application_service_module, "_UPLOAD_DIR", tmp_path)
+
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    posting = JobPosting(
+        created_by_user_account_id=hr_id,
+        title="Draft Role",
+        department="Engineering",
+        location="Zurich",
+        description="Draft role.",
+        requirements_text="Python",
+    )
+    in_memory_session.add(posting)
+    in_memory_session.commit()
+    in_memory_session.refresh(posting)
+
+    svc = ApplicationService()
+
+    with pytest.raises(ValidationError, match="published"):
+        svc.submit(
+            in_memory_session,
+            ApplicationCreate(job_posting_id=posting.id),
+            ResumeUpload(filename="r.pdf", content=b"%PDF-1.7\nfake"),
+            candidate_id=candidate_id,
+        )
+
+    assert list(tmp_path.glob("*.pdf")) == []
+
+
+def test_submit_rejects_duplicate_candidate_job_application(
+    in_memory_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """submit() rejects a second application for the same candidate and job."""
+    monkeypatch.setattr(application_service_module, "_UPLOAD_DIR", tmp_path)
+
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    posting_id = _seed_posting(in_memory_session, hr_id)
+    existing = Application(
+        candidate_id=candidate_id,
+        job_posting_id=posting_id,
+        resume_original_filename="existing.pdf",
+        resume_storage_path="data/uploads/existing.pdf",
+        status="submitted",
+    )
+    in_memory_session.add(existing)
+    in_memory_session.commit()
+
+    svc = ApplicationService()
+
+    with pytest.raises(ValidationError, match="already applied"):
+        svc.submit(
+            in_memory_session,
+            ApplicationCreate(job_posting_id=posting_id),
             ResumeUpload(filename="r.pdf", content=b"%PDF-1.7\nfake"),
             candidate_id=candidate_id,
         )
