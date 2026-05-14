@@ -464,17 +464,28 @@ pre {
 }
 
 .eh-dashboard-tab {
+  appearance: none;
+  display: inline-flex;
   min-height: 48px;
   align-items: center;
   gap: 8px;
+  border: 0;
   border-bottom: 2px solid transparent;
+  background: transparent;
   color: var(--eh-muted-foreground);
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
+  padding: 0;
+  cursor: pointer;
 }
 
 .eh-dashboard-tab-active {
   border-color: var(--eh-primary);
+  color: var(--eh-primary);
+}
+
+.eh-dashboard-tab:hover {
   color: var(--eh-primary);
 }
 
@@ -676,6 +687,116 @@ pre {
 .eh-dashboard-empty-card {
   gap: 8px;
   padding: 24px;
+}
+
+.eh-dashboard-job-list {
+  width: 100%;
+  gap: 16px;
+  padding: 24px;
+}
+
+.eh-dashboard-job-row {
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  padding: 20px;
+}
+
+.eh-dashboard-job-copy {
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eh-dashboard-job-title-line {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-job-title {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.eh-dashboard-job-meta {
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-job-meta-item {
+  align-items: center;
+  gap: 6px;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.eh-dashboard-job-meta-item .q-icon {
+  color: var(--eh-primary);
+  font-size: 16px;
+}
+
+.eh-dashboard-job-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-create-button {
+  min-height: 40px;
+  padding: 10px 18px;
+  white-space: nowrap;
+}
+
+.eh-dashboard-row-action-button {
+  min-height: 36px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.eh-dashboard-job-status {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 24px;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.eh-dashboard-job-status-published {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-dashboard-job-status-draft {
+  background: var(--eh-secondary);
+  color: var(--eh-muted-foreground);
+}
+
+.eh-dashboard-job-status-closed {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-dashboard-job-status-archived {
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
 }
 
 .nicegui-content:has(.eh-jobs-page) {
@@ -1245,14 +1366,35 @@ pre {
     flex-direction: column;
   }
 
+  .eh-dashboard-card-header,
+  .eh-dashboard-detail-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .eh-dashboard-filter,
   .eh-dashboard-card,
   .eh-dashboard-detail-card,
   .eh-dashboard-empty-card,
+  .eh-dashboard-job-list,
   .eh-dashboard-tabs,
   .eh-dashboard-stat-grid {
     width: calc(100vw - 32px);
     max-width: calc(100vw - 32px);
+  }
+
+  .eh-dashboard-job-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .eh-dashboard-job-actions {
+    justify-content: flex-start;
+  }
+
+  .eh-dashboard-create-button,
+  .eh-dashboard-job-actions .q-btn {
+    width: 100%;
   }
 
   .eh-dashboard-table {
