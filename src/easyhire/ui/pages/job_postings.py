@@ -1,5 +1,5 @@
+import logging
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
 from urllib.parse import quote
@@ -8,190 +8,33 @@ from nicegui import events, ui
 
 from easyhire.core.session_state import get_candidate_id, get_role, is_authenticated
 from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
+from easyhire.db.session import get_session
 from easyhire.services import (
     ApplicationCreate,
+    ApplicationRead,
+    ApplicationService,
     AuthService,
+    JobPostingRead,
+    JobPostingService,
+    NotFoundError,
     ResumeUpload,
+    ValidationError,
 )
 from easyhire.ui.components import action_button, notify
 from easyhire.ui.theme import apply_theme
 
+_logger = logging.getLogger(__name__)
+_job_posting_service = JobPostingService()
+_application_service = ApplicationService()
 _is_job_postings_page_registered = False
-_MOCK_SUBMITTED_APPLICATION_KEYS: set[tuple[int, int]] = set()
-
-
-@dataclass(frozen=True)
-class MockJobPosting:
-    id: int
-    title: str
-    department: str
-    location: str
-    location_type: str
-    employment_type: str
-    salary_min: Decimal | None
-    salary_max: Decimal | None
-    currency: str | None
-    published_at: datetime
-    description: str
-    requirements_text: str
-    responsibilities_text: str | None = None
-    nice_to_have_text: str | None = None
-
-
-@dataclass(frozen=True)
-class MockApplicationReceipt:
-    id: int
-
-
-_MOCK_JOB_POSTINGS = (
-    MockJobPosting(
-        id=1,
-        title="Senior Frontend Developer",
-        department="Engineering",
-        location="Zurich, ZH",
-        location_type="hybrid",
-        employment_type="full_time",
-        salary_min=Decimal("120000"),
-        salary_max=Decimal("160000"),
-        currency="CHF",
-        published_at=datetime(2026, 4, 1, tzinfo=timezone.utc),
-        description=(
-            "We are looking for an experienced frontend developer to join our "
-            "engineering team and build amazing user experiences."
-        ),
-        requirements_text=(
-            "5+ years of frontend experience, strong knowledge of component-based "
-            "UI development, accessibility basics, and clean collaboration habits."
-        ),
-        responsibilities_text=(
-            "Build applicant-facing product screens, improve interface quality, "
-            "and work closely with product and design on reusable UI patterns."
-        ),
-        nice_to_have_text="Experience with Python web applications is a plus.",
-    ),
-    MockJobPosting(
-        id=2,
-        title="Product Manager",
-        department="Product",
-        location="Geneva, GE",
-        location_type="on_site",
-        employment_type="full_time",
-        salary_min=Decimal("130000"),
-        salary_max=Decimal("170000"),
-        currency="CHF",
-        published_at=datetime(2026, 4, 3, tzinfo=timezone.utc),
-        description=(
-            "Join our product team to define the future of our platform and work "
-            "with cross-functional teams."
-        ),
-        requirements_text=(
-            "Proven product management experience, strong communication skills, "
-            "and the ability to turn user needs into focused delivery plans."
-        ),
-        responsibilities_text=(
-            "Own roadmap priorities, refine product requirements, and coordinate "
-            "delivery with engineering, design, and stakeholders."
-        ),
-        nice_to_have_text="Recruiting or HR software experience is helpful.",
-    ),
-    MockJobPosting(
-        id=3,
-        title="UI/UX Designer",
-        department="Design",
-        location="Remote",
-        location_type="remote",
-        employment_type="full_time",
-        salary_min=Decimal("100000"),
-        salary_max=Decimal("140000"),
-        currency="CHF",
-        published_at=datetime(2026, 4, 5, tzinfo=timezone.utc),
-        description=(
-            "Create beautiful and intuitive user experiences that delight our "
-            "customers and drive engagement."
-        ),
-        requirements_text=(
-            "Strong portfolio, experience with user flows and design systems, "
-            "and comfort translating research into clear interface decisions."
-        ),
-        responsibilities_text=(
-            "Design product flows, produce wireframes and high-fidelity screens, "
-            "and partner with engineers during implementation."
-        ),
-        nice_to_have_text="Experience designing dashboards or workflow tools is a plus.",
-    ),
-    MockJobPosting(
-        id=4,
-        title="Backend Engineer",
-        department="Engineering",
-        location="Basel, BS",
-        location_type="hybrid",
-        employment_type="full_time",
-        salary_min=Decimal("110000"),
-        salary_max=Decimal("150000"),
-        currency="CHF",
-        published_at=datetime(2026, 4, 7, tzinfo=timezone.utc),
-        description=(
-            "Build scalable backend systems that power our platform and handle "
-            "millions of requests."
-        ),
-        requirements_text=(
-            "Solid Python experience, relational database knowledge, API design "
-            "skills, and a careful approach to testing and data ownership."
-        ),
-        responsibilities_text=(
-            "Implement service-layer features, improve data models, and keep "
-            "application workflows reliable and maintainable."
-        ),
-        nice_to_have_text="Experience with FastAPI, SQLModel, or NiceGUI is useful.",
-    ),
-    MockJobPosting(
-        id=5,
-        title="Data Analyst",
-        department="Analytics",
-        location="Bern, BE",
-        location_type="on_site",
-        employment_type="contract",
-        salary_min=Decimal("90000"),
-        salary_max=Decimal("120000"),
-        currency="CHF",
-        published_at=datetime(2026, 4, 9, tzinfo=timezone.utc),
-        description=(
-            "Analyze data to drive business decisions and provide insights to "
-            "stakeholders."
-        ),
-        requirements_text=(
-            "Strong SQL skills, practical analytics experience, and the ability "
-            "to explain findings clearly to non-technical audiences."
-        ),
-        responsibilities_text=(
-            "Prepare reports, investigate hiring funnel metrics, and support "
-            "business teams with actionable data insights."
-        ),
-        nice_to_have_text="Experience with recruiting or marketplace data is helpful.",
-    ),
-)
 
 _ROLE_LABELS = {
     ROLE_CANDIDATE: "Bewerber",
     ROLE_HR_MANAGER: "HR/Firma",
 }
 
-_DEPARTMENT_OPTIONS = {
-    "": "All Departments",
-    "engineering": "Engineering",
-    "product": "Product",
-    "design": "Design",
-    "analytics": "Analytics",
-}
-
-_LOCATION_OPTIONS = {
-    "": "All Locations",
-    "remote": "Remote",
-    "zurich": "Zurich, ZH",
-    "geneva": "Geneva, GE",
-    "basel": "Basel, BS",
-    "bern": "Bern, BE",
-}
+_ALL_DEPARTMENTS_LABEL = "All Departments"
+_ALL_LOCATIONS_LABEL = "All Locations"
 
 _LOCATION_TYPE_LABELS = {
     "remote": "Remote",
@@ -206,6 +49,47 @@ _EMPLOYMENT_TYPE_LABELS = {
 }
 
 
+def _load_published_job_postings() -> tuple[JobPostingRead, ...]:
+    try:
+        with get_session() as session:
+            return tuple(_job_posting_service.list_published(session))
+    except Exception:
+        _logger.exception("Failed to load published job postings")
+        notify(
+            "Die offenen Stellen konnten nicht geladen werden.",
+            kind="negative",
+        )
+        return ()
+
+
+def _build_department_options(
+    postings: tuple[JobPostingRead, ...],
+) -> dict[str, str]:
+    options = {"": _ALL_DEPARTMENTS_LABEL}
+    departments = {
+        posting.department.strip()
+        for posting in postings
+        if posting.department and posting.department.strip()
+    }
+    for department in sorted(departments, key=str.casefold):
+        options[department.lower()] = department
+    return options
+
+
+def _build_location_options(
+    postings: tuple[JobPostingRead, ...],
+) -> dict[str, str]:
+    options = {"": _ALL_LOCATIONS_LABEL}
+    locations = {
+        posting.location.strip()
+        for posting in postings
+        if posting.location and posting.location.strip()
+    }
+    for location in sorted(locations, key=str.casefold):
+        options[location.lower()] = location
+    return options
+
+
 def register_job_postings_page() -> None:
     """Register the /jobs page once."""
 
@@ -218,18 +102,20 @@ def register_job_postings_page() -> None:
     def job_postings_page(job_id: int | None = None, apply: str | None = None) -> None:
         apply_theme()
 
-        postings = _MOCK_JOB_POSTINGS
+        postings = _load_published_job_postings()
+        department_options = _build_department_options(postings)
+        location_options = _build_location_options(postings)
         filter_state = {
             "query": "",
             "department": "",
             "location": "",
         }
-        selected_state: dict[str, MockJobPosting | None] = {"posting": None}
+        selected_state: dict[str, JobPostingRead | None] = {"posting": None}
         apply_state = {"visible": False}
         summary_panel = None
         job_list_panel = None
 
-        def get_filtered_postings() -> tuple[MockJobPosting, ...]:
+        def get_filtered_postings() -> tuple[JobPostingRead, ...]:
             return tuple(
                 posting for posting in postings if _matches_filters(posting, filter_state)
             )
@@ -272,7 +158,7 @@ def register_job_postings_page() -> None:
             filter_state[name] = (value or "").strip().lower()
             render_job_list()
 
-        def toggle_posting_details(posting: MockJobPosting) -> None:
+        def toggle_posting_details(posting: JobPostingRead) -> None:
             if selected_state["posting"] == posting:
                 selected_state["posting"] = None
                 apply_state["visible"] = False
@@ -281,7 +167,7 @@ def register_job_postings_page() -> None:
                 apply_state["visible"] = False
             render_job_list()
 
-        def toggle_application_form(posting: MockJobPosting) -> None:
+        def toggle_application_form(posting: JobPostingRead) -> None:
             if selected_state["posting"] == posting and apply_state["visible"]:
                 apply_state["visible"] = False
                 render_job_list()
@@ -298,12 +184,16 @@ def register_job_postings_page() -> None:
             _render_header()
 
             with ui.column().classes("eh-jobs-main"):
-                _render_filters(on_change=update_filter)
+                _render_filters(
+                    on_change=update_filter,
+                    department_options=department_options,
+                    location_options=location_options,
+                )
                 summary_panel = ui.column().classes("eh-jobs-summary-shell")
 
                 job_list_panel = ui.column().classes("eh-jobs-list-shell")
 
-                initial_posting = _find_mock_posting(postings, job_id)
+                initial_posting = _find_posting(postings, job_id)
                 if initial_posting is not None:
                     selected_state["posting"] = initial_posting
                     if apply == "1" and _current_user_can_apply(initial_posting):
@@ -313,7 +203,9 @@ def register_job_postings_page() -> None:
                     summary_panel.clear()
                     with summary_panel:
                         _render_summary(0)
-                    _render_empty_state()
+                    job_list_panel.clear()
+                    with job_list_panel:
+                        _render_empty_state()
                     return
 
                 render_job_list()
@@ -356,7 +248,12 @@ def _render_header() -> None:
                 ).classes("eh-jobs-login-button")
 
 
-def _render_filters(*, on_change: Callable[[str, str | None], None]) -> None:
+def _render_filters(
+    *,
+    on_change: Callable[[str, str | None], None],
+    department_options: dict[str, str],
+    location_options: dict[str, str],
+) -> None:
     with ui.element("section").classes("eh-jobs-filter-card"):
         with ui.element("div").classes("eh-jobs-filter-grid"):
             with ui.element("div").classes("eh-jobs-search-field"):
@@ -369,19 +266,19 @@ def _render_filters(*, on_change: Callable[[str, str | None], None]) -> None:
                 )
 
             ui.select(
-                list(_DEPARTMENT_OPTIONS.values()),
-                value=_DEPARTMENT_OPTIONS[""],
+                list(department_options.values()),
+                value=department_options[""],
                 on_change=lambda event: on_change(
                     "department",
-                    _selected_filter_value(_DEPARTMENT_OPTIONS, event.value),
+                    _selected_filter_value(department_options, event.value),
                 ),
             ).props("outlined dense").classes("eh-jobs-filter-select")
             ui.select(
-                list(_LOCATION_OPTIONS.values()),
-                value=_LOCATION_OPTIONS[""],
+                list(location_options.values()),
+                value=location_options[""],
                 on_change=lambda event: on_change(
                     "location",
-                    _selected_filter_value(_LOCATION_OPTIONS, event.value),
+                    _selected_filter_value(location_options, event.value),
                 ),
             ).props("outlined dense").classes("eh-jobs-filter-select")
 
@@ -406,7 +303,7 @@ def _render_empty_state(
 
 
 def _render_job_card(
-    posting: MockJobPosting,
+    posting: JobPostingRead,
     *,
     is_expanded: bool,
     is_application_visible: bool,
@@ -454,7 +351,7 @@ def _render_job_card(
                 _render_application_form(posting, embedded=True)
 
 
-def _render_job_details(posting: MockJobPosting) -> None:
+def _render_job_details(posting: JobPostingRead) -> None:
     with ui.column().classes("eh-job-details"):
         _render_detail_section("Requirements", posting.requirements_text)
         if posting.responsibilities_text:
@@ -469,7 +366,7 @@ def _render_detail_section(title: str, body: str) -> None:
         ui.label(body).classes("eh-job-detail-body")
 
 
-def _render_application_form(posting: MockJobPosting, *, embedded: bool = False) -> None:
+def _render_application_form(posting: JobPostingRead, *, embedded: bool = False) -> None:
     uploaded_resume: dict[str, bytes | str | None] = {
         "filename": None,
         "content": None,
@@ -481,7 +378,7 @@ def _render_application_form(posting: MockJobPosting, *, embedded: bool = False)
         content = event.content.read()
         filename = event.name or ""
         content_type = event.type or ""
-        if not content or not _is_pdf_upload(filename, content_type):
+        if not content or not _is_pdf_upload(filename, content_type, content):
             uploaded_resume.update(filename=None, content=None, content_type=None)
             notify("Bitte lade eine PDF-Datei hoch.", kind="negative")
             return
@@ -499,7 +396,16 @@ def _render_application_form(posting: MockJobPosting, *, embedded: bool = False)
         candidate_id = get_candidate_id()
         if not _current_user_can_apply(posting):
             return
-        assert candidate_id is not None
+        if (
+            not isinstance(candidate_id, int)
+            or isinstance(candidate_id, bool)
+            or candidate_id <= 0
+        ):
+            notify(
+                "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an.",
+                kind="warning",
+            )
+            return
 
         filename = uploaded_resume["filename"]
         content = uploaded_resume["content"]
@@ -510,15 +416,31 @@ def _render_application_form(posting: MockJobPosting, *, embedded: bool = False)
         additional_info = (additional_info_input.value or "").strip() or None
 
         try:
-            application = _submit_mock_application(
+            application = _submit_application(
                 posting=posting,
                 filename=filename,
                 content=content,
                 additional_info=additional_info,
                 candidate_id=candidate_id,
             )
+        except NotFoundError:
+            notify(
+                "Diese Stelle ist nicht mehr verfügbar.",
+                kind="negative",
+            )
+            return
+        except ValidationError as error:
+            notify(_application_validation_message(error), kind="negative")
+            return
         except ValueError as error:
-            notify(str(error), kind="negative")
+            notify(_application_value_error_message(error), kind="negative")
+            return
+        except Exception:
+            _logger.exception("Failed to submit application")
+            notify(
+                "Die Bewerbung konnte nicht abgeschickt werden. Bitte versuche es später erneut.",
+                kind="negative",
+            )
             return
 
         notify(
@@ -553,16 +475,20 @@ def _render_application_form(posting: MockJobPosting, *, embedded: bool = False)
             action_button("Submit Application", icon="send", on_click=handle_submit)
 
 
-def _submit_mock_application(
+def _submit_application(
     *,
-    posting: MockJobPosting,
+    posting: JobPostingRead,
     filename: str,
     content: bytes,
     additional_info: str | None,
     candidate_id: int,
-) -> MockApplicationReceipt:
+) -> ApplicationRead:
+    posting_id = _valid_posting_id(posting)
+    if posting_id is None:
+        raise ValueError("invalid_job_posting")
+
     application_data = ApplicationCreate(
-        job_posting_id=posting.id,
+        job_posting_id=posting_id,
         additional_info_text=additional_info,
     )
     resume_upload = ResumeUpload(
@@ -570,15 +496,35 @@ def _submit_mock_application(
         content=content,
         content_type="application/pdf",
     )
-    if application_data.job_posting_id <= 0 or not resume_upload.content:
-        raise ValueError("Die Bewerbung konnte nicht abgeschickt werden.")
+    with get_session() as session:
+        return _application_service.submit(
+            session,
+            application_data,
+            resume_upload,
+            candidate_id=candidate_id,
+        )
 
-    application_key = (candidate_id, posting.id)
-    if application_key in _MOCK_SUBMITTED_APPLICATION_KEYS:
-        raise ValueError("Du hast dich bereits fuer diese Stelle beworben.")
 
-    _MOCK_SUBMITTED_APPLICATION_KEYS.add(application_key)
-    return MockApplicationReceipt(id=(candidate_id * 1000) + posting.id)
+def _valid_posting_id(posting: JobPostingRead) -> int | None:
+    posting_id = posting.id
+    if not isinstance(posting_id, int) or isinstance(posting_id, bool) or posting_id <= 0:
+        return None
+    return posting_id
+
+
+def _application_validation_message(error: ValidationError) -> str:
+    message = str(error)
+    if "content_type" in message or "PDF" in message:
+        return "Bitte lade deinen Lebenslauf als PDF hoch."
+    if "candidate_id" in message:
+        return "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
+    return "Die Bewerbung konnte nicht validiert werden."
+
+
+def _application_value_error_message(error: ValueError) -> str:
+    if str(error) == "invalid_job_posting":
+        return "Diese Stelle kann nicht für eine Bewerbung verwendet werden."
+    return "Die Bewerbung konnte nicht abgeschickt werden."
 
 
 def _render_meta_item(icon: str, text: str) -> None:
@@ -587,13 +533,19 @@ def _render_meta_item(icon: str, text: str) -> None:
         ui.label(text).classes("eh-job-meta-text")
 
 
-def _current_user_can_apply(posting: MockJobPosting | None = None) -> bool:
+def _current_user_can_apply(posting: JobPostingRead | None = None) -> bool:
     if not is_authenticated():
         notify("Bitte melde dich als Bewerber an, um dich zu bewerben.", kind="warning")
         ui.navigate.to(_login_path(_jobs_path(posting, apply=True)))
         return False
 
-    if get_role() != ROLE_CANDIDATE or get_candidate_id() is None:
+    candidate_id = get_candidate_id()
+    if (
+        get_role() != ROLE_CANDIDATE
+        or not isinstance(candidate_id, int)
+        or isinstance(candidate_id, bool)
+        or candidate_id <= 0
+    ):
         notify("Nur Bewerberkonten können Bewerbungen einreichen.", kind="warning")
         return False
 
@@ -606,10 +558,10 @@ def _logout_current_user() -> None:
     ui.navigate.to("/jobs")
 
 
-def _find_mock_posting(
-    postings: tuple[MockJobPosting, ...],
+def _find_posting(
+    postings: tuple[JobPostingRead, ...],
     posting_id: int | None,
-) -> MockJobPosting | None:
+) -> JobPostingRead | None:
     if posting_id is None:
         return None
 
@@ -620,7 +572,7 @@ def _find_mock_posting(
 
 
 def _matches_filters(
-    posting: MockJobPosting,
+    posting: JobPostingRead,
     filter_state: dict[str, str],
 ) -> bool:
     query = filter_state["query"]
@@ -629,7 +581,7 @@ def _matches_filters(
 
     if query and query not in _searchable_job_text(posting):
         return False
-    if department and posting.department.lower() != department:
+    if department and posting.department.strip().lower() != department:
         return False
     if location and location not in _searchable_location_text(posting):
         return False
@@ -644,7 +596,7 @@ def _selected_filter_value(options: dict[str, str], selected: object) -> str:
     return ""
 
 
-def _searchable_job_text(posting: MockJobPosting) -> str:
+def _searchable_job_text(posting: JobPostingRead) -> str:
     parts = [
         posting.title,
         posting.department,
@@ -657,11 +609,11 @@ def _searchable_job_text(posting: MockJobPosting) -> str:
     return " ".join(parts).lower()
 
 
-def _searchable_location_text(posting: MockJobPosting) -> str:
+def _searchable_location_text(posting: JobPostingRead) -> str:
     return f"{posting.location} {posting.location_type}".replace("_", "-").lower()
 
 
-def _jobs_path(posting: MockJobPosting | None = None, *, apply: bool = False) -> str:
+def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) -> str:
     if posting is None:
         return "/jobs"
 
@@ -679,22 +631,29 @@ def _register_path(redirect_to: str) -> str:
     return f"/register?redirect_to={quote(redirect_to, safe='')}"
 
 
-def _is_pdf_upload(filename: str, content_type: str) -> bool:
-    return content_type == "application/pdf" or filename.lower().endswith(".pdf")
+def _is_pdf_upload(
+    filename: str,
+    content_type: str,
+    content: bytes | None = None,
+) -> bool:
+    has_pdf_name = filename.lower().endswith(".pdf")
+    has_pdf_type = content_type.lower() == "application/pdf"
+    has_pdf_header = content is None or b"%PDF" in content[:1024]
+    return (has_pdf_name or has_pdf_type) and has_pdf_header
 
 
-def _format_location(posting: MockJobPosting) -> str:
+def _format_location(posting: JobPostingRead) -> str:
     location_type = _LOCATION_TYPE_LABELS.get(posting.location_type)
     if location_type and location_type.lower() not in posting.location.lower():
         return f"{posting.location} ({location_type})"
     return posting.location
 
 
-def _format_employment_type(posting: MockJobPosting) -> str:
+def _format_employment_type(posting: JobPostingRead) -> str:
     return _EMPLOYMENT_TYPE_LABELS.get(posting.employment_type, posting.employment_type)
 
 
-def _format_salary(posting: MockJobPosting) -> str | None:
+def _format_salary(posting: JobPostingRead) -> str | None:
     currency = posting.currency or "CHF"
     salary_min = _format_money(posting.salary_min)
     salary_max = _format_money(posting.salary_max)
