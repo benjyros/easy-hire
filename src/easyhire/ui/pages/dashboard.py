@@ -207,7 +207,7 @@ def _render_forbidden_page() -> None:
                         "Zu den Stellen",
                         variant="outline",
                         icon="work",
-                        on_click=lambda: ui.navigate.to("/jobs"),
+                        on_click=lambda: ui.navigate.to("/"),
                     )
 
 
@@ -805,7 +805,7 @@ def _preview_job_posting(posting: JobPostingRead) -> None:
             kind="warning",
         )
         return
-    ui.navigate.to(f"/jobs?job_id={posting.id}")
+    ui.navigate.to(f"/?job_id={posting.id}")
 
 
 def _update_application_status(
