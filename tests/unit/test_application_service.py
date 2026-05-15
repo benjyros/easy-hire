@@ -4,6 +4,11 @@ import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
 from easyhire.db.models import Application, Candidate, JobPosting, UserAccount
+from easyhire.db.models.application import (
+    APPLICATION_STATUS_REVIEWED,
+    APPLICATION_STATUS_SHORTLISTED,
+    APPLICATION_STATUS_SUBMITTED,
+)
 from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.services import (
@@ -38,16 +43,28 @@ def _seed_hr(session: Session) -> int:
     return account.id
 
 
-def _seed_candidate(session: Session) -> int:
+def _seed_candidate(
+    session: Session,
+    *,
+    email: str = "cand@example.com",
+    full_name: str = "Test Candidate",
+    phone: str | None = None,
+    linkedin_url: str | None = None,
+) -> int:
     account = UserAccount(
-        email="cand@example.com",
+        email=email,
         password_hash="x",
         role=ROLE_CANDIDATE,
     )
     session.add(account)
     session.commit()
     session.refresh(account)
-    candidate = Candidate(user_account_id=account.id, full_name="Test Candidate")
+    candidate = Candidate(
+        user_account_id=account.id,
+        full_name=full_name,
+        phone=phone,
+        linkedin_url=linkedin_url,
+    )
     session.add(candidate)
     session.commit()
     session.refresh(candidate)
@@ -186,6 +203,156 @@ def test_list_filters_by_job_posting_and_sorts_with_none_last(
     assert [a.id for a in job_2] == [app4_id, app3_id]
 
     assert svc.list(in_memory_session, job_posting_id=999) == []
+
+
+def test_list_dashboard_rows_joins_candidate_and_job_posting_data(
+    in_memory_session: Session,
+) -> None:
+    """list_dashboard_rows() returns application fields with related display data."""
+    hr_id = _seed_hr(in_memory_session)
+    candidate_1 = _seed_candidate(
+        in_memory_session,
+        email="candidate-1@example.com",
+        full_name="Amina Keller",
+        phone="+41 44 111 22 33",
+    )
+    candidate_2 = _seed_candidate(
+        in_memory_session,
+        email="candidate-2@example.com",
+        full_name="Noah Meier",
+        linkedin_url="https://linkedin.example/noah",
+    )
+    job_1 = _seed_posting(in_memory_session, hr_id)
+
+    posting_2 = JobPosting(
+        created_by_user_account_id=hr_id,
+        title="Data Analyst",
+        department="Analytics",
+        location="Basel",
+        description="Analyze hiring data.",
+        requirements_text="SQL Python reporting",
+        status=JOB_STATUS_PUBLISHED,
+    )
+    in_memory_session.add(posting_2)
+    in_memory_session.commit()
+    in_memory_session.refresh(posting_2)
+    job_2 = posting_2.id
+
+    applications = [
+        Application(
+            candidate_id=candidate_1,
+            job_posting_id=job_1,
+            resume_original_filename="amina.pdf",
+            resume_storage_path="data/uploads/amina.pdf",
+            additional_info_text="Prefers remote interviews.",
+            match_score=72,
+            status="submitted",
+        ),
+        Application(
+            candidate_id=candidate_2,
+            job_posting_id=job_2,
+            resume_original_filename="noah.pdf",
+            resume_storage_path="data/uploads/noah.pdf",
+            additional_info_text="Can start in June.",
+            match_score=91,
+            status="shortlisted",
+        ),
+    ]
+    for application in applications:
+        in_memory_session.add(application)
+    in_memory_session.commit()
+    for application in applications:
+        in_memory_session.refresh(application)
+
+    svc = ApplicationService()
+
+    rows = svc.list_dashboard_rows(in_memory_session)
+    assert [row.candidate_name for row in rows] == ["Noah Meier", "Amina Keller"]
+    assert "additional_info_text" not in rows[0].model_dump()
+    assert rows[0].candidate_email == "candidate-2@example.com"
+    assert rows[0].candidate_linkedin_url == "https://linkedin.example/noah"
+    assert rows[0].job_posting_title == "Data Analyst"
+    assert rows[0].match_score == 91
+    assert rows[0].status == "shortlisted"
+    assert rows[0].resume_original_filename == "noah.pdf"
+
+    detail = svc.get_dashboard_detail_row(in_memory_session, applications[1].id)
+    assert detail.id == applications[1].id
+    assert detail.additional_info_text == "Can start in June."
+
+    filtered_rows = svc.list_dashboard_rows(
+        in_memory_session,
+        job_posting_id=job_1,
+    )
+    assert len(filtered_rows) == 1
+    assert filtered_rows[0].candidate_name == "Amina Keller"
+    assert filtered_rows[0].candidate_email == "candidate-1@example.com"
+    assert filtered_rows[0].candidate_phone == "+41 44 111 22 33"
+
+
+def test_list_dashboard_rows_uses_fallback_labels_for_missing_related_rows(
+    in_memory_session: Session,
+) -> None:
+    """Outer joins keep applications visible even when related rows are missing."""
+    orphaned = Application(
+        candidate_id=404,
+        job_posting_id=505,
+        resume_original_filename="orphan.pdf",
+        resume_storage_path="data/uploads/orphan-service.pdf",
+        additional_info_text="This application should remain visible.",
+        match_score=64,
+        status=APPLICATION_STATUS_SUBMITTED,
+    )
+    in_memory_session.add(orphaned)
+    in_memory_session.commit()
+    in_memory_session.refresh(orphaned)
+
+    svc = ApplicationService()
+
+    rows = svc.list_dashboard_rows(in_memory_session)
+    assert len(rows) == 1
+    assert rows[0].candidate_name == "Unbekannt"
+    assert rows[0].candidate_email == "Unbekannt"
+    assert rows[0].job_posting_title == "Unbekannte Stelle"
+    assert "additional_info_text" not in rows[0].model_dump()
+
+    detail = svc.get_dashboard_detail_row(in_memory_session, orphaned.id)
+    assert detail.additional_info_text == "This application should remain visible."
+    assert detail.candidate_name == "Unbekannt"
+    assert detail.job_posting_title == "Unbekannte Stelle"
+
+
+def test_get_dashboard_stats_returns_aggregate_application_counts(
+    in_memory_session: Session,
+) -> None:
+    """get_dashboard_stats() uses repository aggregate counts for dashboard stats."""
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    job_id = _seed_posting(in_memory_session, hr_id)
+    for index, status in enumerate(
+        (
+            APPLICATION_STATUS_SUBMITTED,
+            APPLICATION_STATUS_REVIEWED,
+            APPLICATION_STATUS_SHORTLISTED,
+        ),
+        start=1,
+    ):
+        in_memory_session.add(
+            Application(
+                candidate_id=candidate_id,
+                job_posting_id=job_id,
+                resume_original_filename=f"stats-{index}.pdf",
+                resume_storage_path=f"data/uploads/stats-{index}.pdf",
+                status=status,
+            )
+        )
+    in_memory_session.commit()
+
+    stats = ApplicationService().get_dashboard_stats(in_memory_session)
+
+    assert stats.total_applications == 3
+    assert stats.under_review == 1
+    assert stats.shortlisted == 1
 
 
 def test_submit_unlinks_resume_pdf_when_repository_create_fails(

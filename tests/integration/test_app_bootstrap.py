@@ -2,12 +2,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 from easyhire.core.settings import load_settings
-from easyhire.main import create_app
 
 
-def test_ui_app_exposes_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(scope="module")
+def bootstrap_app():
+    """Create the NiceGUI app once so middleware is not added after startup."""
+    monkeypatch = pytest.MonkeyPatch()
     monkeypatch.delenv("EASYHIRE_UI_MOUNT_PATH", raising=False)
-    app = create_app()
+    from easyhire.main import app
+
+    monkeypatch.undo()
+    return app
+
+
+def test_ui_app_exposes_pages(bootstrap_app) -> None:
+    app = bootstrap_app
     with TestClient(app) as client:
         home = client.get("/")
         assert home.status_code == 200
@@ -19,11 +28,25 @@ def test_ui_app_exposes_pages(monkeypatch: pytest.MonkeyPatch) -> None:
 
         login = client.get("/login")
         assert login.status_code == 200
-        assert "Login" in login.text
+        assert "Einloggen" in login.text
 
         register = client.get("/register")
         assert register.status_code == 200
         assert "Registrieren" in register.text
+
+
+def test_dashboard_requires_login_and_redirects_to_login(
+    bootstrap_app,
+) -> None:
+    app = bootstrap_app
+    with TestClient(app) as client:
+        redirect = client.get("/dashboard", follow_redirects=False)
+        assert redirect.status_code in {302, 303, 307, 308}
+        assert redirect.headers["location"] == "/login?redirect_to=%2Fdashboard"
+
+        dashboard = client.get("/dashboard", follow_redirects=False)
+        assert dashboard.status_code == 307
+        assert dashboard.headers["location"] == "/login?redirect_to=%2Fdashboard"
 
 
 def test_ui_mount_path_can_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:
