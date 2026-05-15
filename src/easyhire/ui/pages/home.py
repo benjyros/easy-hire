@@ -2,18 +2,16 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
-from urllib.parse import quote
 
 from nicegui import events, ui
 
 from easyhire.core.session_state import get_candidate_id, get_role, is_authenticated
-from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
+from easyhire.db.models.user_account import ROLE_CANDIDATE
 from easyhire.db.session import get_session
 from easyhire.services import (
     ApplicationCreate,
     ApplicationRead,
     ApplicationService,
-    AuthService,
     JobPostingRead,
     JobPostingService,
     NotFoundError,
@@ -21,6 +19,12 @@ from easyhire.services import (
     ValidationError,
 )
 from easyhire.ui.components import action_button, easyhire_brand, notify
+from easyhire.ui.pages.auth import (
+    auth_login_path,
+    auth_register_path,
+    auth_role_label,
+    logout_current_user,
+)
 from easyhire.ui.theme import apply_theme
 
 _logger = logging.getLogger(__name__)
@@ -28,13 +32,9 @@ _job_posting_service = JobPostingService()
 _application_service = ApplicationService()
 _is_home_page_registered = False
 
-_ROLE_LABELS = {
-    ROLE_CANDIDATE: "Bewerber",
-    ROLE_HR_MANAGER: "HR/Firma",
-}
-
 _ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
 _ALL_LOCATIONS_LABEL = "Alle Standorte"
+_MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
 
 _LOCATION_TYPE_LABELS = {
     "remote": "Remote",
@@ -146,10 +146,7 @@ def register_home_page() -> None:
                     for posting in filtered_postings:
                         _render_job_card(
                             posting,
-                            is_expanded=False,
-                            is_application_visible=False,
                             on_toggle=lambda p=posting: toggle_posting_details(p),
-                            on_apply=lambda p=posting: toggle_application_form(p),
                         )
 
         def render_job_detail(posting: JobPostingRead) -> None:
@@ -241,26 +238,25 @@ def _render_header() -> None:
 
             with ui.row().classes("eh-jobs-header-actions"):
                 if is_authenticated():
-                    role_label = _ROLE_LABELS.get(get_role(), "Angemeldet")
-                    ui.label(role_label).classes("eh-jobs-auth-badge")
+                    ui.label(auth_role_label(get_role())).classes("eh-jobs-auth-badge")
                     action_button(
                         "Logout",
                         variant="outline",
                         icon="logout",
-                        on_click=_logout_current_user,
+                        on_click=logout_current_user,
                     ).classes("eh-jobs-login-button")
                     return
 
                 action_button(
                     "Login",
                     icon="login",
-                    on_click=lambda: ui.navigate.to(_login_path("/")),
+                    on_click=lambda: ui.navigate.to(auth_login_path("/")),
                 ).classes("eh-jobs-login-button")
                 action_button(
                     "Registrieren",
                     variant="outline",
                     icon="person_add",
-                    on_click=lambda: ui.navigate.to(_register_path("/")),
+                    on_click=lambda: ui.navigate.to(auth_register_path("/")),
                 ).classes("eh-jobs-login-button")
 
 
@@ -277,20 +273,21 @@ def _render_job_detail_header(posting: JobPostingRead) -> None:
 
                 with ui.row().classes("eh-job-detail-header-actions"):
                     if is_authenticated():
-                        role_label = _ROLE_LABELS.get(get_role(), "Angemeldet")
-                        ui.label(role_label).classes("eh-jobs-auth-badge")
+                        ui.label(auth_role_label(get_role())).classes(
+                            "eh-jobs-auth-badge"
+                        )
                         action_button(
                             "Logout",
                             variant="outline",
                             icon="logout",
-                            on_click=_logout_current_user,
+                            on_click=logout_current_user,
                         ).classes("eh-jobs-login-button")
                     else:
                         action_button(
                             "Login",
                             icon="login",
                             on_click=lambda: ui.navigate.to(
-                                _login_path(_jobs_path(posting))
+                                auth_login_path(_jobs_path(posting))
                             ),
                         ).classes("eh-jobs-login-button")
 
@@ -356,16 +353,9 @@ def _render_empty_state(
 def _render_job_card(
     posting: JobPostingRead,
     *,
-    is_expanded: bool,
-    is_application_visible: bool,
     on_toggle: Callable[[], None],
-    on_apply: Callable[[], None],
 ) -> None:
-    card_classes = "eh-job-card"
-    if is_expanded:
-        card_classes += " eh-job-card-expanded"
-
-    with ui.column().classes(card_classes):
+    with ui.column().classes("eh-job-card"):
         with ui.row().classes("eh-job-card-header"):
             with ui.column().classes("eh-job-title-group"):
                 ui.label(posting.title).classes("eh-job-title")
@@ -380,26 +370,16 @@ def _render_job_card(
                 if salary:
                     _render_meta_item("schedule", salary)
 
-            if is_expanded:
-                _render_job_details(
-                    posting,
-                    is_application_visible=is_application_visible,
-                    on_apply=on_apply,
-                )
-            else:
-                ui.label(posting.description).classes("eh-job-description")
+            ui.label(posting.description).classes("eh-job-description")
 
             with ui.row().classes("eh-job-card-actions"):
                 with ui.row().classes("eh-job-card-action-group"):
                     action_button(
-                        "Details ausblenden" if is_expanded else "Details anzeigen",
+                        "Details anzeigen",
                         variant="outline",
-                        icon="expand_less" if is_expanded else "visibility",
+                        icon="visibility",
                         on_click=on_toggle,
                     ).classes("eh-jobs-detail-button")
-
-            if is_expanded and is_application_visible:
-                _render_application_form(posting, embedded=True)
 
 
 def _render_job_detail_page(
@@ -431,19 +411,6 @@ def _render_job_detail_missing() -> None:
             "Stelle nicht gefunden.",
             "Diese Stelle ist nicht mehr verfügbar oder wurde entfernt.",
         )
-
-
-def _render_job_details(
-    posting: JobPostingRead,
-    *,
-    is_application_visible: bool,
-    on_apply: Callable[[], None],
-) -> None:
-    _render_job_detail_content(
-        posting,
-        is_application_visible=is_application_visible,
-        on_apply=on_apply,
-    )
 
 
 def _render_job_detail_content(
@@ -597,6 +564,18 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
         content = event.content.read()
         filename = event.name or ""
         content_type = event.type or ""
+        if len(content) > _MAX_RESUME_UPLOAD_BYTES:
+            clear_uploaded_resume()
+            if upload is not None:
+                upload.reset()
+            notify(
+                (
+                    "Bitte lade eine PDF-Datei bis "
+                    f"{_format_file_size(_MAX_RESUME_UPLOAD_BYTES)} hoch."
+                ),
+                kind="negative",
+            )
+            return
         if not content or not _is_pdf_upload(filename, content_type, content):
             clear_uploaded_resume()
             if upload is not None:
@@ -615,7 +594,13 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
         clear_uploaded_resume()
         if upload is not None:
             upload.reset()
-        notify("Die Datei konnte nicht akzeptiert werden.", kind="negative")
+        notify(
+            (
+                "Die Datei konnte nicht akzeptiert werden. Bitte lade eine "
+                f"PDF-Datei bis {_format_file_size(_MAX_RESUME_UPLOAD_BYTES)} hoch."
+            ),
+            kind="negative",
+        )
 
     def handle_submit() -> None:
         assert additional_info_input is not None
@@ -693,6 +678,7 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
             label="Lebenslauf als PDF",
             auto_upload=True,
             max_files=1,
+            max_file_size=_MAX_RESUME_UPLOAD_BYTES,
             on_upload=handle_upload,
             on_rejected=handle_rejected,
         ).classes("eh-upload w-full")
@@ -784,7 +770,7 @@ def _current_candidate_id_for_application(
 ) -> int | None:
     if not is_authenticated():
         notify("Bitte melde dich als Bewerber an, um dich zu bewerben.", kind="warning")
-        ui.navigate.to(_login_path(_jobs_path(posting, apply=True)))
+        ui.navigate.to(auth_login_path(_jobs_path(posting, apply=True)))
         return None
 
     if get_role() != ROLE_CANDIDATE:
@@ -804,12 +790,6 @@ def _current_candidate_id_for_application(
         return None
 
     return candidate_id
-
-
-def _logout_current_user() -> None:
-    AuthService().logout()
-    notify("Du wurdest abgemeldet.", kind="positive")
-    ui.navigate.to("/")
 
 
 def _find_posting(
@@ -873,14 +853,6 @@ def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) ->
     return path
 
 
-def _login_path(redirect_to: str) -> str:
-    return f"/login?redirect_to={quote(redirect_to, safe='')}"
-
-
-def _register_path(redirect_to: str) -> str:
-    return f"/register?redirect_to={quote(redirect_to, safe='')}"
-
-
 def _is_pdf_upload(
     filename: str,
     content_type: str,
@@ -921,6 +893,12 @@ def _format_money(value: Decimal | None) -> str | None:
     if value is None:
         return None
     return f"{int(value):,}".replace(",", "'")
+
+
+def _format_file_size(size_bytes: int) -> str:
+    if size_bytes % (1024 * 1024) == 0:
+        return f"{size_bytes // (1024 * 1024)} MB"
+    return f"{size_bytes / (1024 * 1024):.1f} MB"
 
 
 def _format_posted_date(published_at: datetime | None) -> str:

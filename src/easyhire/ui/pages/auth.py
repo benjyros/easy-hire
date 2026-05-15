@@ -19,11 +19,22 @@ _AUTH_ROLE_OPTIONS = {
 }
 
 _AUTH_ERROR_MESSAGES = {
-    "An account with this email already exists": "Für diese E-Mail-Adresse existiert bereits ein Konto.",
+    "An account with this email already exists": (
+        "Für diese E-Mail-Adresse existiert bereits ein Konto."
+    ),
     "Invalid email or password": "E-Mail oder Passwort ist ungültig.",
+    "Candidate profile is missing for this account": (
+        "Das Bewerberprofil zu diesem Konto fehlt. Bitte wende dich an den Support."
+    ),
     "email must not be empty": "E-Mail darf nicht leer sein.",
     "password must not be empty": "Passwort darf nicht leer sein.",
-    "full_name is required for candidate registration": "Vollständiger Name ist für Bewerber erforderlich.",
+    "role must be 'candidate' or 'hr_manager'": "Bitte wähle eine gültige Rolle.",
+    "full_name is required for candidate registration": (
+        "Vollständiger Name ist für Bewerber erforderlich."
+    ),
+    "Expected a persisted database record": (
+        "Das Konto konnte nicht vollständig gespeichert werden. Bitte versuche es erneut."
+    ),
 }
 
 
@@ -217,6 +228,24 @@ def _show_auth_error(error: ValueError) -> None:
         "Die Eingaben konnten nicht verarbeitet werden.",
     )
     notify(message, kind="negative")
+
+
+def auth_role_label(role: str | None) -> str:
+    return _AUTH_ROLE_OPTIONS.get(role, "Angemeldet")
+
+
+def auth_login_path(redirect_to: str) -> str:
+    return _auth_path("/login", redirect_to)
+
+
+def auth_register_path(redirect_to: str) -> str:
+    return _auth_path("/register", redirect_to)
+
+
+def logout_current_user() -> None:
+    _auth_service.logout()
+    notify("Du wurdest abgemeldet.", kind="positive")
+    ui.navigate.to("/")
 
 
 def _navigate_after_auth(redirect_to: str) -> None:

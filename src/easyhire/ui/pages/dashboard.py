@@ -1,7 +1,8 @@
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from fastapi.responses import RedirectResponse
 from nicegui import ui
@@ -27,13 +28,13 @@ from easyhire.services import (
     ApplicationDashboardRow,
     ApplicationService,
     ApplicationStatusUpdate,
-    AuthService,
     JobPostingRead,
     JobPostingService,
     NotFoundError,
     ValidationError,
 )
 from easyhire.ui.components import action_button, easyhire_brand, notify
+from easyhire.ui.pages.auth import auth_login_path, logout_current_user
 from easyhire.ui.theme import apply_theme
 
 _logger = logging.getLogger(__name__)
@@ -69,6 +70,13 @@ _EMPLOYMENT_TYPE_LABELS = {
 }
 
 
+@dataclass(frozen=True)
+class DashboardData:
+    rows: list[ApplicationDashboardRow]
+    stats_rows: list[ApplicationDashboardRow]
+    postings: list[JobPostingRead]
+
+
 def register_dashboard_page() -> None:
     """Register the /dashboard page once."""
 
@@ -100,7 +108,7 @@ def register_dashboard_page() -> None:
                 application_id=selected_application_id,
                 view=current_view,
             )
-            return RedirectResponse(_login_path(redirect_to))
+            return RedirectResponse(auth_login_path(redirect_to))
 
         apply_theme()
 
@@ -121,8 +129,10 @@ def register_dashboard_page() -> None:
                     _render_load_error()
                     return None
 
-                rows, postings = data
-                selected_row = _find_dashboard_row(rows, selected_application_id)
+                rows = data.rows
+                stats_rows = data.stats_rows
+                postings = data.postings
+                selected_row = _find_dashboard_row(stats_rows, selected_application_id)
 
                 if selected_row is not None:
                     _render_applicant_detail_page(
@@ -132,7 +142,14 @@ def register_dashboard_page() -> None:
                     )
                     return None
 
-                _render_stats(rows, postings)
+                if selected_application_id is not None:
+                    _render_application_not_found(
+                        selected_job_id=selected_job_id,
+                        sort_order=sort_order,
+                    )
+                    return None
+
+                _render_stats(stats_rows, postings)
                 _render_tabs(current_view)
 
                 if current_view == "jobs":
@@ -159,16 +176,24 @@ def _load_dashboard_data(
     *,
     job_posting_id: int | None,
     order: str,
-) -> tuple[list[ApplicationDashboardRow], list[JobPostingRead]] | None:
+) -> DashboardData | None:
     try:
         with get_session() as session:
             postings = _job_posting_service.list(session)
-            rows = _application_service.list_dashboard_rows(
+            stats_rows = _application_service.list_dashboard_rows(
                 session,
-                job_posting_id=job_posting_id,
                 sort_by="match_score",
                 order=order,
             )
+            if job_posting_id is None:
+                rows = stats_rows
+            else:
+                rows = _application_service.list_dashboard_rows(
+                    session,
+                    job_posting_id=job_posting_id,
+                    sort_by="match_score",
+                    order=order,
+                )
     except Exception:
         _logger.exception("Failed to load HR dashboard data")
         notify(
@@ -177,7 +202,7 @@ def _load_dashboard_data(
         )
         return None
 
-    return rows, postings
+    return DashboardData(rows=rows, stats_rows=stats_rows, postings=postings)
 
 
 def _render_dashboard_header() -> None:
@@ -189,7 +214,7 @@ def _render_dashboard_header() -> None:
                 "Logout",
                 variant="outline",
                 icon="logout",
-                on_click=_logout_current_user,
+                on_click=logout_current_user,
             ).classes("eh-dashboard-logout-button")
 
 
@@ -217,6 +242,30 @@ def _render_load_error() -> None:
         ui.label("Bitte lade die Seite neu oder versuche es später erneut.").classes(
             "eh-body eh-text-muted"
         )
+
+
+def _render_application_not_found(
+    *,
+    selected_job_id: int | None,
+    sort_order: str,
+) -> None:
+    with ui.column().classes("eh-dashboard-empty-card"):
+        ui.label("Bewerbung nicht gefunden.").classes("eh-h2")
+        ui.label(
+            "Diese Bewerbung existiert nicht mehr oder ist nicht verfügbar."
+        ).classes("eh-body eh-text-muted")
+        action_button(
+            "Zurück zu Bewerbungen",
+            variant="outline",
+            icon="arrow_back",
+            on_click=lambda: ui.navigate.to(
+                _dashboard_path(
+                    job_posting_id=selected_job_id,
+                    order=sort_order,
+                    view="applicants",
+                )
+            ),
+        ).classes("eh-applicant-back-button")
 
 
 def _render_stats(
@@ -452,15 +501,16 @@ def _render_applicant_detail_page(
 
 
 def _render_ai_match_card(row: ApplicationDashboardRow) -> None:
+    quality_class = _match_quality_class(row.match_score)
     with ui.column().classes("eh-applicant-card"):
         _render_applicant_card_header("AI Match Score")
         with ui.row().classes("eh-applicant-score-body"):
             with ui.column().classes("eh-applicant-score-copy"):
                 ui.label(_format_match_score(row.match_score)).classes(
-                    "eh-applicant-score-value"
+                    f"eh-applicant-score-value {quality_class}"
                 )
                 ui.label(_match_quality_label(row.match_score)).classes(
-                    f"eh-applicant-match-pill {_match_quality_class(row.match_score)}"
+                    f"eh-applicant-match-pill {quality_class}"
                 )
             with ui.column().classes("eh-applicant-progress-column"):
                 ui.label("Overall Match Score").classes("eh-applicant-muted-label")
@@ -544,40 +594,20 @@ def _render_application_actions_card(
     sort_order: str,
 ) -> None:
     with ui.column().classes("eh-applicant-card"):
-        _render_applicant_card_header("Actions")
+        _render_applicant_card_header("Workflow Status")
         with ui.column().classes("eh-applicant-action-body"):
-            action_button(
-                "Accept",
-                icon="check",
-                on_click=lambda: _update_application_status(
+            ui.select(
+                _STATUS_LABELS,
+                label="Application status",
+                value=row.status,
+                on_change=lambda event: _handle_status_change(
                     row.id,
-                    APPLICATION_STATUS_HIRED,
+                    row.status,
+                    event.value,
                     selected_job_id=selected_job_id,
                     sort_order=sort_order,
                 ),
-            ).classes("eh-applicant-action-button")
-            action_button(
-                "Shortlist",
-                variant="outline",
-                icon="star",
-                on_click=lambda: _update_application_status(
-                    row.id,
-                    APPLICATION_STATUS_SHORTLISTED,
-                    selected_job_id=selected_job_id,
-                    sort_order=sort_order,
-                ),
-            ).classes("eh-applicant-action-button")
-            action_button(
-                "Reject",
-                variant="outline",
-                icon="close",
-                on_click=lambda: _update_application_status(
-                    row.id,
-                    APPLICATION_STATUS_REJECTED,
-                    selected_job_id=selected_job_id,
-                    sort_order=sort_order,
-                ),
-            ).classes("eh-applicant-action-button eh-applicant-reject-button")
+            ).props("outlined dense").classes("eh-input eh-applicant-status-select")
 
 
 def _render_hr_notes_card(row: ApplicationDashboardRow) -> None:
@@ -612,16 +642,18 @@ def _render_progress_metric(label: str, score: int | None) -> None:
     with ui.column().classes("eh-applicant-progress-metric"):
         with ui.row().classes("eh-applicant-progress-label-row"):
             ui.label(label).classes("eh-applicant-muted-label")
-            ui.label(_format_match_score(score)).classes("eh-applicant-progress-value")
+            ui.label(_format_match_score(score)).classes(
+                f"eh-applicant-progress-value {_match_quality_class(score)}"
+            )
         _render_progress_bar(score)
 
 
 def _render_progress_bar(score: int | None) -> None:
     bounded_score = _bounded_score(score)
     with ui.element("div").classes("eh-applicant-progress-track"):
-        ui.element("div").classes("eh-applicant-progress-fill").style(
-            f"width: {bounded_score}%;"
-        )
+        ui.element("div").classes(
+            f"eh-applicant-progress-fill {_match_quality_class(score)}"
+        ).style(f"width: {bounded_score}%;")
 
 
 def _render_applications_table(
@@ -689,7 +721,7 @@ def _render_score_badge(score: int | None) -> None:
         ui.label("Pending").classes("eh-dashboard-score eh-dashboard-score-pending")
         return
 
-    score_class = "high" if score >= 80 else "medium" if score >= 60 else "low"
+    score_class = _match_quality_class(score)
     ui.label(f"{score}%").classes(f"eh-dashboard-score {score_class}")
 
 
@@ -767,16 +799,6 @@ def _dashboard_path(
     return f"/dashboard?{urlencode(query)}"
 
 
-def _login_path(redirect_to: str) -> str:
-    return f"/login?redirect_to={quote(redirect_to, safe='')}"
-
-
-def _logout_current_user() -> None:
-    AuthService().logout()
-    notify("Du wurdest abgemeldet.", kind="positive")
-    ui.navigate.to("/")
-
-
 def _show_job_editor_unavailable() -> None:
     notify(
         "The job posting editor is not implemented yet.",
@@ -806,6 +828,29 @@ def _preview_job_posting(posting: JobPostingRead) -> None:
         )
         return
     ui.navigate.to(f"/?job_id={posting.id}")
+
+
+def _handle_status_change(
+    application_id: int,
+    current_status: str,
+    selected_status: object,
+    *,
+    selected_job_id: int | None,
+    sort_order: str,
+) -> None:
+    status = str(selected_status or "")
+    if status == current_status:
+        return
+    if status not in _STATUS_LABELS:
+        notify("Dieser Status ist nicht gültig.", kind="negative")
+        return
+
+    _update_application_status(
+        application_id,
+        status,
+        selected_job_id=selected_job_id,
+        sort_order=sort_order,
+    )
 
 
 def _update_application_status(
