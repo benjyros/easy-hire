@@ -56,6 +56,8 @@
   --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.24);
   --eh-shadow-md: 0 4px 8px rgba(15, 23, 42, 0.28);
   --eh-shadow-lg: 0 12px 24px rgba(15, 23, 42, 0.32);
+  --eh-muted-card: color-mix(in srgb, var(--eh-muted) 45%, var(--eh-card));
+  --eh-ring-shadow: color-mix(in srgb, var(--eh-ring) 22%, transparent);
 }
 
 * {

@@ -92,7 +92,9 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 | `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
 | `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
-| `list_dashboard_rows(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return HR dashboard rows with application data plus related candidate, account, and job display data |
+| `list_dashboard_rows(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
+| `get_dashboard_detail_row(session, id)` | `Session`, `int` | `ApplicationDashboardDetailRow` | Return one HR dashboard detail row including candidate-provided additional information |
+| `get_dashboard_stats(session)` | `Session` | `ApplicationDashboardStats` | Return aggregate application counts for dashboard stat cards |
 | `update_status(session, id, data)` | `Session`, `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
 
 ### Signatures
@@ -114,6 +116,8 @@ def list_dashboard_rows(
     sort_by: str = "match_score",
     order: str = "desc",
 ) -> list[ApplicationDashboardRow]: ...
+def get_dashboard_detail_row(self, session: Session, id: int) -> ApplicationDashboardDetailRow: ...
+def get_dashboard_stats(self, session: Session) -> ApplicationDashboardStats: ...
 def update_status(self, session: Session, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
 ```
 
@@ -123,7 +127,11 @@ The candidate identity for `submit()` is resolved from the authenticated session
 
 The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, and basic resume metadata if required.
 
-`ApplicationDashboardRow` is an HR-dashboard read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly.
+`ApplicationDashboardRow` is a lightweight HR-dashboard table read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly. Long free-text fields such as `additional_info_text` are intentionally excluded from table rows.
+
+`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and service-level fallback labels so an application remains visible even if a related candidate, account, or job row is missing in the current SQLite setup.
+
+`ApplicationDashboardStats` contains aggregate application counts such as total applications, shortlisted applications, and applications in review. The dashboard uses these counts instead of loading full table rows only to calculate stat cards.
 
 ### `list()` parameters
 

@@ -21,7 +21,9 @@ from easyhire.services.matching_service import MatchingService
 from easyhire.services.resume_text import extract_pdf_text
 from easyhire.services.schemas.application import (
     ApplicationCreate,
+    ApplicationDashboardDetailRow,
     ApplicationDashboardRow,
+    ApplicationDashboardStats,
     ApplicationRead,
     ApplicationStatusUpdate,
     ResumeUpload,
@@ -42,6 +44,8 @@ _VALID_STATUSES = frozenset(
 
 _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
+_UNKNOWN_LABEL = "Unbekannt"
+_UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
 
 
 class ApplicationService:
@@ -163,13 +167,8 @@ class ApplicationService:
         self._validate_order(order)
 
         rows = [
-            self._to_dashboard_row(application, candidate, posting, user_account)
-            for (
-                application,
-                candidate,
-                posting,
-                user_account,
-            ) in self._repository.get_dashboard_rows(
+            self._to_dashboard_row(record)
+            for record in self._repository.get_dashboard_rows(
                 session,
                 job_posting_id=job_posting_id,
             )
@@ -191,6 +190,24 @@ class ApplicationService:
         by_id = sorted(rows, key=lambda row: row.id)
         return sorted(by_id, key=lambda row: row.submitted_at, reverse=reverse)
 
+    def get_dashboard_detail_row(
+        self,
+        session: Session,
+        application_id: int,
+    ) -> ApplicationDashboardDetailRow:
+        record = self._repository.get_dashboard_row_detail(session, application_id)
+        if record is None:
+            raise NotFoundError(f"Application {application_id} not found")
+        return self._to_dashboard_detail_row(record)
+
+    def get_dashboard_stats(self, session: Session) -> ApplicationDashboardStats:
+        status_counts = self._repository.get_dashboard_status_counts(session)
+        return ApplicationDashboardStats(
+            total_applications=sum(status_counts.values()),
+            shortlisted=status_counts.get(APPLICATION_STATUS_SHORTLISTED, 0),
+            under_review=status_counts.get(APPLICATION_STATUS_REVIEWED, 0),
+        )
+
     def update_status(
         self,
         session: Session,
@@ -211,28 +228,42 @@ class ApplicationService:
         return ApplicationRead.model_validate(application, from_attributes=True)
 
     @staticmethod
-    def _to_dashboard_row(
-        application,
-        candidate,
-        posting,
-        user_account,
-    ) -> ApplicationDashboardRow:
+    def _to_dashboard_row(record) -> ApplicationDashboardRow:
         return ApplicationDashboardRow(
-            id=application.id,
-            candidate_id=application.candidate_id,
-            candidate_name=candidate.full_name,
-            candidate_email=user_account.email,
-            candidate_phone=candidate.phone,
-            candidate_linkedin_url=candidate.linkedin_url,
-            job_posting_id=application.job_posting_id,
-            job_posting_title=posting.title,
-            resume_original_filename=application.resume_original_filename,
-            resume_uploaded_at=application.resume_uploaded_at,
-            additional_info_text=application.additional_info_text,
-            match_score=application.match_score,
-            status=application.status,
-            submitted_at=application.submitted_at,
-            updated_at=application.updated_at,
+            id=record.id,
+            candidate_id=record.candidate_id,
+            candidate_name=record.candidate_name or _UNKNOWN_LABEL,
+            candidate_email=record.candidate_email or _UNKNOWN_LABEL,
+            candidate_phone=record.candidate_phone,
+            candidate_linkedin_url=record.candidate_linkedin_url,
+            job_posting_id=record.job_posting_id,
+            job_posting_title=record.job_posting_title or _UNKNOWN_JOB_LABEL,
+            resume_original_filename=record.resume_original_filename,
+            resume_uploaded_at=record.resume_uploaded_at,
+            match_score=record.match_score,
+            status=record.status,
+            submitted_at=record.submitted_at,
+            updated_at=record.updated_at,
+        )
+
+    @staticmethod
+    def _to_dashboard_detail_row(record) -> ApplicationDashboardDetailRow:
+        return ApplicationDashboardDetailRow(
+            id=record.id,
+            candidate_id=record.candidate_id,
+            candidate_name=record.candidate_name or _UNKNOWN_LABEL,
+            candidate_email=record.candidate_email or _UNKNOWN_LABEL,
+            candidate_phone=record.candidate_phone,
+            candidate_linkedin_url=record.candidate_linkedin_url,
+            job_posting_id=record.job_posting_id,
+            job_posting_title=record.job_posting_title or _UNKNOWN_JOB_LABEL,
+            resume_original_filename=record.resume_original_filename,
+            resume_uploaded_at=record.resume_uploaded_at,
+            additional_info_text=record.additional_info_text,
+            match_score=record.match_score,
+            status=record.status,
+            submitted_at=record.submitted_at,
+            updated_at=record.updated_at,
         )
 
     @staticmethod

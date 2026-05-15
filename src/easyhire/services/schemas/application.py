@@ -55,11 +55,24 @@ class ApplicationDashboardRow(SQLModel):
     job_posting_title: str
     resume_original_filename: str
     resume_uploaded_at: datetime
-    additional_info_text: str | None = None
     match_score: int | None = None
     status: str
     submitted_at: datetime
     updated_at: datetime
+
+
+class ApplicationDashboardDetailRow(ApplicationDashboardRow):
+    """Detailed HR-dashboard row including candidate-provided free text."""
+
+    additional_info_text: str | None = None
+
+
+class ApplicationDashboardStats(SQLModel):
+    """Aggregate application counts for the HR dashboard."""
+
+    total_applications: int
+    shortlisted: int
+    under_review: int
 
 
 class ApplicationStatusUpdate(SQLModel):

@@ -253,13 +253,15 @@ def _navigate_after_auth(redirect_to: str) -> None:
 
 
 def _post_login_redirect(redirect_to: str, role: str | None) -> str:
+
+    if redirect_to != "/":
+         if role != ROLE_HR_MANAGER and _is_dashboard_path(redirect_to):
+             return "/"
+         return redirect_to
+
     if role == ROLE_HR_MANAGER:
-        if _is_dashboard_path(redirect_to):
-            return redirect_to
         return "/dashboard"
 
-    if redirect_to != "/" and not _is_dashboard_path(redirect_to):
-        return redirect_to
     return "/"
 
 
