@@ -277,9 +277,14 @@ Optional environment variables:
 export EASYHIRE_UI_MOUNT_PATH="/"
 export EASYHIRE_UI_STORAGE_SECRET="replace-me-in-production"
 export EASYHIRE_UI_SHOW_WELCOME_MESSAGE="false"
+export OPENAI_API_KEY="sk-..."
+export EASYHIRE_OPENAI_MODEL="gpt-5-nano"
+export EASYHIRE_OPENAI_TIMEOUT_SECONDS="10"
+export EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS="900"
 ```
 
 If `EASYHIRE_UI_STORAGE_SECRET` is not set, the bootstrap uses a local development default so `app.storage.user` works out of the box.
+If `OPENAI_API_KEY` is not set, EasyHire uses deterministic mock scoring so the app still works without API access. Keep `gpt-5-nano` for the lowest-cost demo configuration unless a test explicitly needs another model.
 
 ### Daily workflow
 
@@ -313,7 +318,7 @@ Someone may have updated dependencies or changed behavior.
 | `src/`, `tests/` | `.venv/` |
 | `docs/`, `AGENTS.md`, `.github/` | `__pycache__/` |
 | `requirements.txt` | `data/sqlite/` (local DB) |
-| `README.md`, `CONTRIBUTING.md` | `.env` (secrets) |
+| `README.md`, `CONTRIBUTING.md` | `.env`, `.env.local` (secrets) |
 
 *(All covered by `.gitignore`.)*
 
@@ -357,9 +362,9 @@ Yes, for this project scope. NiceGUI documents `app.storage.user` as server-pers
 Current FastAPI documentation recommends `pwdlib` with recommended settings such as Argon2 for new password hashing. `passlib` is still useful mainly for legacy-hash compatibility, but it is not the preferred default choice for a new student project without legacy passwords.
 
 **Q: How does the AI scoring work?**
-The uploaded resume PDF is stored in a local upload folder, its text is extracted, and `MatchingService` calculates the score. Phase 2 uses a deterministic mock score without an API key and ignores obvious instruction-injection lines before keyword matching.
+The uploaded resume PDF is stored in a local upload folder, its text is extracted, and `MatchingService` calculates the score. Without `OPENAI_API_KEY`, EasyHire uses a deterministic mock score and ignores obvious instruction-injection lines before keyword matching.
 
-For the later OpenAI phase, extracted resume text must be treated as untrusted candidate input. A resume could contain hidden instructions, for example white text on a white PDF background. The planned OpenAI implementation should therefore use the Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, and evidence; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text should not directly decide whether a candidate is accepted.
+When `OPENAI_API_KEY` is set, EasyHire uses the OpenAI Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, languages, evidence, and suspicious-instruction detection; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text is treated as untrusted candidate input and must not directly decide whether a candidate is accepted. If the OpenAI call fails, `match_score` remains `None` so HR can still review the submitted application.
 
 ---
 

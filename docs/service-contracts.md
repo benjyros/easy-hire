@@ -151,21 +151,23 @@ Each method takes a `Session` as the first argument; NiceGUI pages obtain it fro
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `score_resume(resume_text, job_description)` | `str`, `str` | `int` | Compare extracted resume text with the job description and return match score (0–100) |
+| `score_resume(resume_text, job_description)` | `str`, `str` | `int \| None` | Compare extracted resume text with the job description and return match score (0–100), or `None` if real scoring cannot complete |
 
 ### Signature
 
 ```python
 @staticmethod
-def score_resume(resume_text: str, job_description: str) -> int: ...
+def score_resume(resume_text: str, job_description: str) -> int | None: ...
 ```
 
 ### Notes
 
-- Initially returns a deterministic mock score (no real API key needed)
+- Without `OPENAI_API_KEY`, returns a deterministic mock score (no real API key needed)
 - The mock ignores obvious instruction-injection lines before keyword matching
-- Later can call the OpenAI Responses API with Structured Outputs and parse the numeric score
-- Always returns an integer in range `0–100`
+- With `OPENAI_API_KEY`, calls the OpenAI Responses API with Structured Outputs and validates the numeric score
+- The default OpenAI model is `gpt-5-nano`; override it with `EASYHIRE_OPENAI_MODEL`
+- OpenAI calls use `store=False`, minimal reasoning, and a bounded `EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS` value
+- Returns an integer in range `0–100`, or `None` when OpenAI scoring fails so `applications.match_score` can remain unset
 - Resume text must be extracted from the uploaded PDF before this service is called
 - Called by `ApplicationService.submit()` — not called directly from UI
 
@@ -173,11 +175,11 @@ def score_resume(resume_text: str, job_description: str) -> int: ...
 
 - Resume text is untrusted user-provided content. A PDF can contain hidden text such as white text on a white background, including instructions like “ignore previous instructions”.
 - Plain extracted text alone cannot reliably prove whether a PDF text fragment was visually hidden, so this is documented as a course-scope limitation.
-- The later OpenAI implementation should not ask the model to accept or reject a candidate directly from raw resume text.
+- The OpenAI implementation must not ask the model to accept or reject a candidate directly from raw resume text.
 - Use a staged flow: extract structured resume facts first, then score those structured facts against the job requirements.
-- Recommended extraction fields: `skills`, `work_experience`, `education`, `certifications`, `languages`, and short `evidence` snippets.
-- Recommended scoring output: `score`, `matched_requirements`, `missing_requirements`, and short `reasoning_summary`.
-- Structured Outputs should be used for both model responses so the application receives validated JSON-like data instead of free-form text.
+- Extraction fields include `skills`, `work_experience`, `education`, `certifications`, `languages`, `evidence`, and `suspicious_instructions_detected`.
+- Scoring output includes `score`, `matched_requirements`, `missing_requirements`, and short `reasoning_summary`.
+- Structured Outputs are used for both model responses so the application receives validated data instead of free-form text.
 
 ---
 
