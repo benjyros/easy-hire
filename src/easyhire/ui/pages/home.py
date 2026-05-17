@@ -25,6 +25,10 @@ from easyhire.ui.pages.auth import (
     auth_role_label,
     logout_current_user,
 )
+from easyhire.ui.pages.dashboard_shared import (
+    EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
+    LOCATION_TYPE_LABELS as _LOCATION_TYPE_LABELS,
+)
 from easyhire.ui.theme import apply_theme
 
 _logger = logging.getLogger(__name__)
@@ -35,18 +39,6 @@ _is_home_page_registered = False
 _ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
 _ALL_LOCATIONS_LABEL = "Alle Standorte"
 _MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
-
-_LOCATION_TYPE_LABELS = {
-    "remote": "Remote",
-    "hybrid": "Hybrid",
-    "on_site": "Vor Ort",
-}
-
-_EMPLOYMENT_TYPE_LABELS = {
-    "full_time": "Vollzeit",
-    "part_time": "Teilzeit",
-    "contract": "Vertrag",
-}
 
 
 def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
@@ -574,10 +566,8 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
             return
         submit_button.enable()
 
-    def handle_upload(event: events.UploadEventArguments) -> None:
-        content = event.content.read()
-        filename = event.name or ""
-        content_type = event.type or ""
+    async def handle_upload(event: events.UploadEventArguments) -> None:
+        filename, content_type, content = await _read_upload_file(event)
         if len(content) > _MAX_RESUME_UPLOAD_BYTES:
             clear_uploaded_resume()
             if upload is not None:
@@ -767,6 +757,15 @@ def _application_value_error_message(error: ValueError) -> str:
     if str(error) == "invalid_job_posting":
         return "Diese Stelle kann nicht für eine Bewerbung verwendet werden."
     return "Die Bewerbung konnte nicht abgeschickt werden."
+
+
+async def _read_upload_file(event: events.UploadEventArguments) -> tuple[str, str, bytes]:
+    upload_file = event.file
+    return (
+        upload_file.name or "",
+        upload_file.content_type or "",
+        await upload_file.read(),
+    )
 
 
 def _render_meta_item(icon: str, text: str) -> None:

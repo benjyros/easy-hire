@@ -25,6 +25,7 @@ from easyhire.services.schemas.application import (
     ApplicationDashboardRow,
     ApplicationDashboardStats,
     ApplicationRead,
+    ApplicationResumeFile,
     ApplicationStatusUpdate,
     ResumeUpload,
 )
@@ -200,6 +201,25 @@ class ApplicationService:
             raise NotFoundError(f"Application {application_id} not found")
         return self._to_dashboard_detail_row(record)
 
+    def get_resume_file(
+        self,
+        session: Session,
+        application_id: int,
+    ) -> ApplicationResumeFile:
+        application = self._repository.get_by_id(session, application_id)
+        if application is None:
+            raise NotFoundError(f"Application {application_id} not found")
+        if application.resume_mime_type != "application/pdf":
+            raise NotFoundError(
+                f"Resume PDF for application {application_id} not found"
+            )
+
+        return ApplicationResumeFile(
+            path=_resolve_resume_storage_path(application.resume_storage_path),
+            filename=application.resume_original_filename,
+            media_type=application.resume_mime_type,
+        )
+
     def get_dashboard_stats(self, session: Session) -> ApplicationDashboardStats:
         status_counts = self._repository.get_dashboard_status_counts(session)
         return ApplicationDashboardStats(
@@ -281,3 +301,19 @@ class ApplicationService:
     def _validate_order(order: str) -> None:
         if order not in _VALID_ORDERS:
             raise ValidationError("order must be 'asc' or 'desc'")
+
+
+def _resolve_resume_storage_path(storage_path: str) -> Path:
+    upload_dir = _UPLOAD_DIR
+    if not upload_dir.is_absolute():
+        upload_dir = Path.cwd() / upload_dir
+    upload_dir = upload_dir.resolve()
+
+    path = Path(storage_path)
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    path = path.resolve()
+
+    if not path.is_relative_to(upload_dir) or not path.is_file():
+        raise NotFoundError("Resume PDF not found")
+    return path

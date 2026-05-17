@@ -14,6 +14,7 @@ from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.services import (
     ApplicationCreate,
     ApplicationService,
+    NotFoundError,
     ResumeUpload,
     ValidationError,
 )
@@ -125,6 +126,12 @@ def test_submit_creates_application_with_score_and_status(
     fetched = svc.get(in_memory_session, result.id)
     assert fetched.id == result.id
     assert fetched.status == "submitted"
+
+    resume_file = svc.get_resume_file(in_memory_session, result.id)
+    assert resume_file.filename == "r.pdf"
+    assert resume_file.media_type == "application/pdf"
+    assert resume_file.path.parent == tmp_path.resolve()
+    assert resume_file.path.is_file()
 
 
 def test_submit_keeps_application_when_matching_score_is_unavailable(
@@ -386,6 +393,34 @@ def test_get_dashboard_stats_returns_aggregate_application_counts(
     assert stats.total_applications == 3
     assert stats.under_review == 1
     assert stats.shortlisted == 1
+
+
+def test_get_resume_file_rejects_missing_or_unmanaged_pdf(
+    in_memory_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """get_resume_file() only returns PDFs from the managed upload directory."""
+    monkeypatch.setattr(application_service_module, "_UPLOAD_DIR", tmp_path)
+
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    job_id = _seed_posting(in_memory_session, hr_id)
+    outside_pdf = tmp_path.parent / "outside.pdf"
+    outside_pdf.write_bytes(b"%PDF-1.7\noutside")
+    application = Application(
+        candidate_id=candidate_id,
+        job_posting_id=job_id,
+        resume_original_filename="outside.pdf",
+        resume_storage_path=str(outside_pdf),
+        status=APPLICATION_STATUS_SUBMITTED,
+    )
+    in_memory_session.add(application)
+    in_memory_session.commit()
+    in_memory_session.refresh(application)
+
+    with pytest.raises(NotFoundError):
+        ApplicationService().get_resume_file(in_memory_session, application.id)
 
 
 def test_submit_unlinks_resume_pdf_when_repository_create_fails(

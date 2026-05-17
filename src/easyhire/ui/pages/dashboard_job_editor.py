@@ -35,23 +35,6 @@ from easyhire.ui.pages.dashboard_shared import (
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
 
-_DEPARTMENT_OPTIONS = {
-    "Engineering": "Engineering",
-    "Product": "Product",
-    "Design": "Design",
-    "Analytics": "Analytics",
-    "HR": "HR",
-    "Operations": "Operations",
-    "Sales": "Sales",
-    "Marketing": "Marketing",
-}
-
-_CURRENCY_OPTIONS = {
-    "CHF": "CHF",
-    "EUR": "EUR",
-    "USD": "USD",
-}
-
 _SCHEMA_FIELD_LABELS = {
     "title": "Jobtitel",
     "department": "Abteilung",
@@ -198,7 +181,7 @@ def render_job_editor_page(posting: JobPostingRead | None) -> None:
                 fields,
                 key="requirements_text",
                 title="Anforderungen *",
-                subtitle="Erforderliche Qualifikationen und Skills, eine pro Zeile.",
+                subtitle="Erforderliche Qualifikationen, eine pro Zeile.",
                 value=values.requirements_text,
                 placeholder="- Python Erfahrung\n- Gute Kommunikationsfähigkeiten",
             )
@@ -274,10 +257,10 @@ def _render_basic_information_card(
             )
 
             with ui.element("div").classes("eh-job-editor-grid two"):
-                fields["department"] = _job_select_field(
+                fields["department"] = _job_input_field(
                     "Abteilung *",
-                    options=_department_options(values.department),
                     value=values.department,
+                    placeholder="Engineering",
                 )
                 fields["location"] = _job_input_field(
                     "Standort *",
@@ -308,10 +291,10 @@ def _render_basic_information_card(
                     value=values.salary_max,
                     placeholder="160000",
                 )
-                fields["currency"] = _job_select_field(
+                fields["currency"] = _job_input_field(
                     "Währung",
-                    options=_CURRENCY_OPTIONS,
                     value=values.currency,
+                    placeholder="CHF",
                 )
 
             with ui.element("div").classes("eh-job-editor-grid one"):
@@ -508,7 +491,7 @@ def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:
     if posting is None:
         return JobPostingFormValues(
             title="",
-            department="Engineering",
+            department="",
             location="",
             location_type=JOB_LOCATION_HYBRID,
             employment_type=EMPLOYMENT_FULL_TIME,
@@ -537,13 +520,6 @@ def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:
         currency=posting.currency or "CHF",
         status=posting.status,
     )
-
-
-def _department_options(current_department: str) -> dict[str, str]:
-    options = dict(_DEPARTMENT_OPTIONS)
-    if current_department and current_department not in options:
-        options[current_department] = current_department
-    return options
 
 
 def _field_text(field: Any) -> str:

@@ -1,5 +1,29 @@
+import asyncio
+
 from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.ui.pages import home as home_page
+
+
+class _FakeUploadFile:
+    name = "resume.pdf"
+    content_type = "application/pdf"
+
+    async def read(self):
+        return b"%PDF-1.7\nfake"
+
+
+class _FakeUploadEvent:
+    file = _FakeUploadFile()
+
+
+def test_read_upload_file_uses_nicegui_v3_upload_event_shape():
+    filename, content_type, content = asyncio.run(
+        home_page._read_upload_file(_FakeUploadEvent())
+    )
+
+    assert filename == "resume.pdf"
+    assert content_type == "application/pdf"
+    assert content == b"%PDF-1.7\nfake"
 
 
 def test_application_section_is_hidden_for_authenticated_hr_users(monkeypatch):

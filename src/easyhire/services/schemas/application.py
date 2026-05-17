@@ -1,4 +1,6 @@
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
 from sqlmodel import Field, SQLModel
 
@@ -65,6 +67,15 @@ class ApplicationDashboardDetailRow(ApplicationDashboardRow):
     """Detailed HR-dashboard row including candidate-provided free text."""
 
     additional_info_text: str | None = None
+
+
+@dataclass(frozen=True)
+class ApplicationResumeFile:
+    """Server-side PDF metadata for protected HR resume preview routes."""
+
+    path: Path
+    filename: str
+    media_type: str
 
 
 class ApplicationDashboardStats(SQLModel):
