@@ -1,5 +1,7 @@
 from urllib.parse import urlencode
 
+from nicegui import ui
+
 from easyhire.db.models.application import (
     APPLICATION_STATUS_HIRED,
     APPLICATION_STATUS_INTERVIEW,
@@ -106,3 +108,10 @@ def job_create_path() -> str:
 
 def job_edit_path(job_posting_id: int) -> str:
     return f"/dashboard/jobs/{job_posting_id}/edit"
+
+
+def render_job_status_badge(status: str) -> None:
+    status_class = status if status in JOB_STATUS_LABELS else JOB_STATUS_DRAFT
+    ui.label(JOB_STATUS_LABELS.get(status, status)).classes(
+        f"eh-dashboard-job-status eh-dashboard-job-status-{status_class}"
+    )

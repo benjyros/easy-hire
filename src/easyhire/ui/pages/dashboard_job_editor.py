@@ -4,13 +4,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from nicegui import ui
+from pydantic import ValidationError as PydanticValidationError
 
 from easyhire.core.session_state import get_user_account_id
 from easyhire.db.models.job_posting import (
     EMPLOYMENT_FULL_TIME,
     JOB_LOCATION_HYBRID,
-    JOB_STATUS_ARCHIVED,
-    JOB_STATUS_CLOSED,
     JOB_STATUS_DRAFT,
 )
 from easyhire.db.session import get_session
@@ -29,13 +28,12 @@ from easyhire.ui.pages.dashboard_shared import (
     LOCATION_TYPE_LABELS,
     dashboard_path,
     job_edit_path,
+    render_job_status_badge as _render_job_status_badge,
     valid_positive_int,
 )
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
-
-_CLOSE_OR_ARCHIVE_JOB_STATUSES = {JOB_STATUS_CLOSED, JOB_STATUS_ARCHIVED}
 
 _DEPARTMENT_OPTIONS = {
     "Engineering": "Engineering",
@@ -52,6 +50,23 @@ _CURRENCY_OPTIONS = {
     "CHF": "CHF",
     "EUR": "EUR",
     "USD": "USD",
+}
+
+_SCHEMA_FIELD_LABELS = {
+    "title": "Jobtitel",
+    "department": "Abteilung",
+    "location": "Standort",
+    "location_type": "Arbeitsmodell",
+    "employment_type": "Jobtyp",
+    "description": "Jobbeschreibung",
+    "requirements_text": "Anforderungen",
+    "responsibilities_text": "Aufgaben",
+    "nice_to_have_text": "Nice to Have",
+    "salary_min": "Lohn von",
+    "salary_max": "Lohn bis",
+    "currency": "Währung",
+    "status": "Status",
+    "published_at": "Veröffentlichungsdatum",
 }
 
 
@@ -461,26 +476,21 @@ def _persist_job_posting(
                 )
                 return None
 
-            selected_status = str(payload.pop("status"))
-            if selected_status in _CLOSE_OR_ARCHIVE_JOB_STATUSES:
-                _job_posting_service.update(
-                    session,
-                    posting_id,
-                    JobPostingUpdate(**payload),
-                )
-                return _job_posting_service.close_or_archive(
-                    session,
-                    posting_id,
-                    selected_status,
-                )
-
             return _job_posting_service.update(
                 session,
                 posting_id,
-                JobPostingUpdate(**payload, status=selected_status),
+                JobPostingUpdate(**payload),
             )
     except NotFoundError:
         notify("Diese Stellenanzeige wurde nicht gefunden.", kind="negative")
+        return None
+    except PydanticValidationError as error:
+        notify(
+            "Bitte prüfe die Eingaben.",
+            kind="negative",
+            caption=_job_schema_validation_message(error),
+            multi_line=True,
+        )
         return None
     except ValidationError as error:
         notify(str(error), kind="negative")
@@ -572,17 +582,22 @@ def _parse_optional_decimal(
 def _format_decimal_input(value: Decimal | None) -> str:
     if value is None:
         return ""
-    if value == value.to_integral_value():
-        return str(int(value))
-    return format(value.normalize(), "f")
+    return format(value, ".2f")
 
 
 def _current_hr_user_account_id() -> int | None:
     return valid_positive_int(get_user_account_id())
 
 
-def _render_job_status_badge(status: str) -> None:
-    status_class = status if status in JOB_STATUS_LABELS else JOB_STATUS_DRAFT
-    ui.label(JOB_STATUS_LABELS.get(status, status)).classes(
-        f"eh-dashboard-job-status eh-dashboard-job-status-{status_class}"
-    )
+def _job_schema_validation_message(error: PydanticValidationError) -> str:
+    messages: list[str] = []
+    for item in error.errors():
+        loc = item.get("loc", ())
+        field_name = next((str(part) for part in loc if isinstance(part, str)), "")
+        label = _SCHEMA_FIELD_LABELS.get(field_name, field_name or "Eingabe")
+        message = str(item.get("msg", "Ungültiger Wert."))
+        messages.append(f"{label}: {message}")
+
+    if not messages:
+        return "Die Eingaben konnten nicht validiert werden."
+    return " ".join(messages)

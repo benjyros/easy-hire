@@ -14,7 +14,6 @@ from easyhire.db.models.application import (
     APPLICATION_STATUS_SUBMITTED,
 )
 from easyhire.db.models.job_posting import (
-    JOB_STATUS_DRAFT,
     JOB_STATUS_PUBLISHED,
 )
 from easyhire.db.models.user_account import ROLE_HR_MANAGER
@@ -41,12 +40,12 @@ from easyhire.ui.pages.dashboard_shared import (
     APPLICATION_STATUS_LABELS as _STATUS_LABELS,
     DEFAULT_DASHBOARD_VIEW as _DEFAULT_DASHBOARD_VIEW,
     EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
-    JOB_STATUS_LABELS as _JOB_STATUS_LABELS,
     VALID_DASHBOARD_VIEWS as _VALID_DASHBOARD_VIEWS,
     VALID_SORT_ORDERS as _VALID_SORT_ORDERS,
     dashboard_path as _dashboard_path,
     job_create_path as _job_create_path,
     job_edit_path as _job_edit_path,
+    render_job_status_badge as _render_job_status_badge,
     valid_positive_int as _valid_positive_int,
 )
 from easyhire.ui.theme import apply_theme
@@ -187,7 +186,11 @@ def register_dashboard_page() -> None:
     @ui.page("/dashboard/jobs/{job_posting_id}/edit")
     def edit_job_posting_page(job_posting_id: str) -> None | RedirectResponse:
         parsed_job_posting_id = _valid_positive_int(job_posting_id)
-        redirect_path = f"/dashboard/jobs/{job_posting_id}/edit"
+        redirect_path = (
+             _job_edit_path(parsed_job_posting_id)
+             if parsed_job_posting_id is not None
+             else _dashboard_path()
+         )
         redirect = _require_authenticated_dashboard_user(redirect_path)
         if redirect is not None:
             return redirect
@@ -830,15 +833,6 @@ def _render_status_badge(status: str) -> None:
     )
     ui.label(_STATUS_LABELS.get(status, status)).classes(
         f"eh-dashboard-status eh-dashboard-status-{status_class}"
-    )
-
-
-def _render_job_status_badge(status: str) -> None:
-    status_class = (
-        status if status in _JOB_STATUS_LABELS else JOB_STATUS_DRAFT
-    )
-    ui.label(_JOB_STATUS_LABELS.get(status, status)).classes(
-        f"eh-dashboard-job-status eh-dashboard-job-status-{status_class}"
     )
 
 

@@ -179,8 +179,8 @@ def register_home_page() -> None:
                 render_job_detail(posting)
                 return
 
-            if not _current_user_can_apply(posting):
-                _current_candidate_id_for_application(posting)
+            candidate_id = _current_candidate_id_for_application(posting)
+            if candidate_id is None:
                 return
 
             apply_state["visible"] = True
