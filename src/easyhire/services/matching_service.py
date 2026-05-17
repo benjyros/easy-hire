@@ -245,9 +245,9 @@ def _score_resume_with_openai(
 class MatchingService:
     """Resume-to-job matching service.
 
-    Phase 2 (mock): returns a score derived from keyword overlap — no API key needed.
-    Phase 3: extract structured resume facts first, then score those facts against
-    the job requirements with the OpenAI Responses API and structured output.
+    Without an API key, returns a deterministic score derived from keyword overlap.
+    With an API key, extracts structured resume facts first, then scores those facts
+    against the job requirements with the OpenAI Responses API.
 
     Example::
 

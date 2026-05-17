@@ -37,7 +37,7 @@ Small-to-medium HR teams receive dozens or hundreds of CVs per open position. Ma
 
 ## 💡 Scenario
 
-EasyHire solves the **initial screening bottleneck**. An HR manager creates a job posting with specific requirements. Candidates can browse public job postings, log in, and submit a tailored application with a resume PDF plus additional text fields. The system extracts text from the uploaded PDF and calculates a structured Match Score against the job requirements. In the later OpenAI phase, extracted resume text is treated as untrusted input: the service first extracts structured resume facts such as skills, work experience, and education, then scores those facts against the job requirements. HR managers log in to a dashboard where all candidates are ranked by score, filterable by job posting, and moved through a structured recruitment workflow.
+EasyHire solves the **initial screening bottleneck**. An HR manager creates a job posting with specific requirements. Candidates can browse public job postings, log in, and submit a tailored application with a resume PDF plus additional text fields. The system extracts text from the uploaded PDF and calculates a structured Match Score against the job requirements. When OpenAI scoring is enabled, extracted resume text is treated as untrusted input: the service first extracts structured resume facts such as skills, work experience, and education, then scores those facts against the job requirements. HR managers log in to a dashboard where all candidates are ranked by score, filterable by job posting, and moved through a structured recruitment workflow.
 
 ---
 
@@ -86,7 +86,7 @@ easy-hire/
 │   │   ├── candidate_service.py    # Candidate business logic
 │   │   ├── job_posting_service.py  # Job posting business logic
 │   │   ├── application_service.py  # Application submission & workflow
-│   │   └── matching_service.py     # CV-to-job AI scoring (mock → OpenAI)
+│   │   └── matching_service.py     # CV-to-job AI scoring (mock or OpenAI)
 │   ├── db/
 │   │   ├── models/
 │   │   │   ├── user_account.py     # UserAccount SQLModel table
