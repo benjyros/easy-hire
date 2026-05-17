@@ -1,0 +1,108 @@
+from urllib.parse import urlencode
+
+from easyhire.db.models.application import (
+    APPLICATION_STATUS_HIRED,
+    APPLICATION_STATUS_INTERVIEW,
+    APPLICATION_STATUS_REJECTED,
+    APPLICATION_STATUS_REVIEWED,
+    APPLICATION_STATUS_SHORTLISTED,
+    APPLICATION_STATUS_SUBMITTED,
+)
+from easyhire.db.models.job_posting import (
+    EMPLOYMENT_CONTRACT,
+    EMPLOYMENT_FULL_TIME,
+    EMPLOYMENT_PART_TIME,
+    JOB_LOCATION_HYBRID,
+    JOB_LOCATION_ON_SITE,
+    JOB_LOCATION_REMOTE,
+    JOB_STATUS_ARCHIVED,
+    JOB_STATUS_CLOSED,
+    JOB_STATUS_DRAFT,
+    JOB_STATUS_PUBLISHED,
+)
+
+DEFAULT_DASHBOARD_VIEW = "jobs"
+VALID_SORT_ORDERS = {"asc", "desc"}
+VALID_DASHBOARD_VIEWS = {"applicants", "jobs"}
+
+APPLICATION_STATUS_LABELS = {
+    APPLICATION_STATUS_SUBMITTED: "Eingereicht",
+    APPLICATION_STATUS_REVIEWED: "In Prüfung",
+    APPLICATION_STATUS_SHORTLISTED: "Engere Auswahl",
+    APPLICATION_STATUS_INTERVIEW: "Interview",
+    APPLICATION_STATUS_REJECTED: "Abgelehnt",
+    APPLICATION_STATUS_HIRED: "Eingestellt",
+}
+
+JOB_STATUS_LABELS = {
+    JOB_STATUS_DRAFT: "Entwurf",
+    JOB_STATUS_PUBLISHED: "Aktiv",
+    JOB_STATUS_CLOSED: "Geschlossen",
+    JOB_STATUS_ARCHIVED: "Archiviert",
+}
+
+EMPLOYMENT_TYPE_LABELS = {
+    EMPLOYMENT_FULL_TIME: "Vollzeit",
+    EMPLOYMENT_PART_TIME: "Teilzeit",
+    EMPLOYMENT_CONTRACT: "Vertrag",
+}
+
+LOCATION_TYPE_LABELS = {
+    JOB_LOCATION_REMOTE: "Remote",
+    JOB_LOCATION_HYBRID: "Hybrid",
+    JOB_LOCATION_ON_SITE: "Vor Ort",
+}
+
+
+def valid_positive_int(value: object | None) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+
+    if isinstance(value, int):
+        parsed = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            parsed = int(text)
+        except ValueError:
+            return None
+    else:
+        return None
+
+    if parsed <= 0:
+        return None
+    return parsed
+
+
+def dashboard_path(
+    *,
+    job_posting_id: int | None = None,
+    order: str = "desc",
+    application_id: int | None = None,
+    view: str = DEFAULT_DASHBOARD_VIEW,
+) -> str:
+    if application_id is not None:
+        view = "applicants"
+
+    query = {}
+    if view != DEFAULT_DASHBOARD_VIEW:
+        query["view"] = view
+    if job_posting_id is not None:
+        query["job_posting_id"] = str(job_posting_id)
+    if order != "desc":
+        query["order"] = order
+    if application_id is not None:
+        query["application_id"] = str(application_id)
+    if not query:
+        return "/dashboard"
+    return f"/dashboard?{urlencode(query)}"
+
+
+def job_create_path() -> str:
+    return "/dashboard/jobs/new"
+
+
+def job_edit_path(job_posting_id: int) -> str:
+    return f"/dashboard/jobs/{job_posting_id}/edit"

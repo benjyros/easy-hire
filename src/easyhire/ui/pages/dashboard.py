@@ -2,23 +2,18 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from urllib.parse import urlencode
 
 from fastapi.responses import RedirectResponse
 from nicegui import ui
 
-from easyhire.core.session_state import get_role, is_authenticated
+from easyhire.core.session_state import (
+    get_role,
+    is_authenticated,
+)
 from easyhire.db.models.application import (
-    APPLICATION_STATUS_HIRED,
-    APPLICATION_STATUS_INTERVIEW,
-    APPLICATION_STATUS_REJECTED,
-    APPLICATION_STATUS_REVIEWED,
-    APPLICATION_STATUS_SHORTLISTED,
     APPLICATION_STATUS_SUBMITTED,
 )
 from easyhire.db.models.job_posting import (
-    JOB_STATUS_ARCHIVED,
-    JOB_STATUS_CLOSED,
     JOB_STATUS_DRAFT,
     JOB_STATUS_PUBLISHED,
 )
@@ -37,6 +32,23 @@ from easyhire.services import (
 )
 from easyhire.ui.components import action_button, easyhire_brand, notify
 from easyhire.ui.pages.auth import auth_login_path, logout_current_user
+from easyhire.ui.pages.dashboard_job_editor import (
+    load_job_posting_for_editor as _load_job_posting_for_editor,
+    render_job_editor_not_found as _render_job_editor_not_found,
+    render_job_editor_page as _render_job_editor_page,
+)
+from easyhire.ui.pages.dashboard_shared import (
+    APPLICATION_STATUS_LABELS as _STATUS_LABELS,
+    DEFAULT_DASHBOARD_VIEW as _DEFAULT_DASHBOARD_VIEW,
+    EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
+    JOB_STATUS_LABELS as _JOB_STATUS_LABELS,
+    VALID_DASHBOARD_VIEWS as _VALID_DASHBOARD_VIEWS,
+    VALID_SORT_ORDERS as _VALID_SORT_ORDERS,
+    dashboard_path as _dashboard_path,
+    job_create_path as _job_create_path,
+    job_edit_path as _job_edit_path,
+    valid_positive_int as _valid_positive_int,
+)
 from easyhire.ui.theme import apply_theme
 
 _logger = logging.getLogger(__name__)
@@ -45,31 +57,6 @@ _job_posting_service = JobPostingService()
 _is_dashboard_page_registered = False
 
 _ALL_JOBS_VALUE = ""
-_DEFAULT_DASHBOARD_VIEW = "jobs"
-_VALID_SORT_ORDERS = {"asc", "desc"}
-_VALID_DASHBOARD_VIEWS = {"applicants", "jobs"}
-
-_STATUS_LABELS = {
-    APPLICATION_STATUS_SUBMITTED: "Eingereicht",
-    APPLICATION_STATUS_REVIEWED: "In Prüfung",
-    APPLICATION_STATUS_SHORTLISTED: "Engere Auswahl",
-    APPLICATION_STATUS_INTERVIEW: "Interview",
-    APPLICATION_STATUS_REJECTED: "Abgelehnt",
-    APPLICATION_STATUS_HIRED: "Eingestellt",
-}
-
-_JOB_STATUS_LABELS = {
-    JOB_STATUS_DRAFT: "Entwurf",
-    JOB_STATUS_PUBLISHED: "Aktiv",
-    JOB_STATUS_CLOSED: "Geschlossen",
-    JOB_STATUS_ARCHIVED: "Archiviert",
-}
-
-_EMPLOYMENT_TYPE_LABELS = {
-    "full_time": "Vollzeit",
-    "part_time": "Teilzeit",
-    "contract": "Vertrag",
-}
 
 
 @dataclass(frozen=True)
@@ -98,9 +85,9 @@ def register_dashboard_page() -> None:
 
     @ui.page("/dashboard")
     def dashboard_page(
-        job_posting_id: int | None = None,
+        job_posting_id: str | None = None,
         order: str = "desc",
-        application_id: int | None = None,
+        application_id: str | None = None,
         view: str = _DEFAULT_DASHBOARD_VIEW,
     ) -> None | RedirectResponse:
         selected_job_id = _valid_positive_int(job_posting_id)
@@ -182,6 +169,43 @@ def register_dashboard_page() -> None:
 
         return None
 
+    @ui.page("/dashboard/jobs/new")
+    def create_job_posting_page() -> None | RedirectResponse:
+        redirect = _require_authenticated_dashboard_user(_job_create_path())
+        if redirect is not None:
+            return redirect
+
+        apply_theme()
+
+        if get_role() != ROLE_HR_MANAGER:
+            _render_forbidden_page()
+            return None
+
+        _render_job_editor_page(posting=None)
+        return None
+
+    @ui.page("/dashboard/jobs/{job_posting_id}/edit")
+    def edit_job_posting_page(job_posting_id: str) -> None | RedirectResponse:
+        parsed_job_posting_id = _valid_positive_int(job_posting_id)
+        redirect_path = f"/dashboard/jobs/{job_posting_id}/edit"
+        redirect = _require_authenticated_dashboard_user(redirect_path)
+        if redirect is not None:
+            return redirect
+
+        apply_theme()
+
+        if get_role() != ROLE_HR_MANAGER:
+            _render_forbidden_page()
+            return None
+
+        posting = _load_job_posting_for_editor(parsed_job_posting_id)
+        if posting is None:
+            _render_job_editor_not_found()
+            return None
+
+        _render_job_editor_page(posting=posting)
+        return None
+
 
 def _load_dashboard_data(
     *,
@@ -200,7 +224,10 @@ def _load_dashboard_data(
             )
             application_stats = _application_service.get_dashboard_stats(session)
             selected_row = None
-            if application_id is not None:
+            if application_id is not None and (
+                job_posting_id is None
+                or _find_dashboard_row(rows, application_id) is not None
+            ):
                 try:
                     selected_row = _application_service.get_dashboard_detail_row(
                         session,
@@ -222,6 +249,14 @@ def _load_dashboard_data(
         stats=_build_dashboard_stats(application_stats, postings),
         postings=postings,
     )
+
+
+def _require_authenticated_dashboard_user(
+    redirect_to: str,
+) -> RedirectResponse | None:
+    if is_authenticated():
+        return None
+    return RedirectResponse(auth_login_path(redirect_to))
 
 
 def _render_dashboard_header() -> None:
@@ -380,7 +415,7 @@ def _render_job_openings(postings: list[JobPostingRead]) -> None:
             action_button(
                 "Neue Stelle",
                 icon="add",
-                on_click=_show_job_editor_unavailable,
+                on_click=lambda: ui.navigate.to(_job_create_path()),
             ).classes("eh-dashboard-create-button")
 
         if not postings:
@@ -426,7 +461,9 @@ def _render_job_opening_row(posting: JobPostingRead) -> None:
                 "Bearbeiten",
                 variant="outline",
                 icon="edit",
-                on_click=_show_job_editor_unavailable,
+                on_click=lambda current_posting=posting: _open_job_editor(
+                    current_posting
+                ),
             ).classes("eh-dashboard-row-action-button")
             action_button(
                 "Vorschau",
@@ -594,12 +631,13 @@ def _render_cv_preview_card(row: ApplicationDashboardDetailRow) -> None:
             with ui.column().classes("eh-applicant-card-title-group"):
                 ui.label("Lebenslauf-Vorschau").classes("eh-applicant-card-title")
                 ui.label(row.resume_original_filename).classes("eh-applicant-subtitle")
-            action_button(
+            download_button = action_button(
                 "Herunterladen",
                 variant="outline",
                 icon="download",
-                on_click=_show_resume_download_unavailable,
-            ).classes("eh-applicant-download-button")
+            )
+            download_button.classes("eh-applicant-download-button")
+            download_button.disable()
 
         with ui.column().classes("eh-applicant-cv-preview"):
             ui.icon("description").classes("eh-applicant-cv-icon")
@@ -607,6 +645,10 @@ def _render_cv_preview_card(row: ApplicationDashboardDetailRow) -> None:
             ui.label("[PDF-Vorschau würde hier angezeigt]").classes(
                 "eh-body eh-text-muted"
             )
+            ui.label(
+                "Download und PDF-Vorschau sind im aktuellen Servicevertrag "
+                "noch nicht verfügbar."
+            ).classes("eh-body eh-text-muted")
 
 
 def _render_contact_information_card(row: ApplicationDashboardDetailRow) -> None:
@@ -670,10 +712,14 @@ def _render_hr_notes_card(row: ApplicationDashboardDetailRow) -> None:
                 placeholder="Notizen hinzufügen...",
             ).classes("eh-input eh-applicant-notes-input")
             textarea.props("outlined")
-            action_button(
-                "Notizen speichern",
-                on_click=_show_hr_notes_unavailable,
-            ).classes("eh-applicant-action-button")
+            textarea.disable()
+            save_button = action_button("Notizen speichern")
+            save_button.classes("eh-applicant-action-button")
+            save_button.disable()
+            ui.label(
+                "Interne HR-Notizen sind im aktuellen Datenmodell noch nicht "
+                "gespeichert."
+            ).classes("eh-body eh-text-muted")
 
 
 def _render_applicant_card_header(title: str, subtitle: str | None = None) -> None:
@@ -780,11 +826,11 @@ def _render_score_badge(score: int | None) -> None:
 
 def _render_status_badge(status: str) -> None:
     status_class = (
-         status if status in _STATUS_LABELS else APPLICATION_STATUS_SUBMITTED
-     )
+        status if status in _STATUS_LABELS else APPLICATION_STATUS_SUBMITTED
+    )
     ui.label(_STATUS_LABELS.get(status, status)).classes(
         f"eh-dashboard-status eh-dashboard-status-{status_class}"
-     )
+    )
 
 
 def _render_job_status_badge(status: str) -> None:
@@ -810,16 +856,7 @@ def _build_job_options(postings: list[JobPostingRead]) -> dict[str, str]:
 
 
 def _selected_job_id(value: object) -> int | None:
-    try:
-        return _valid_positive_int(int(str(value)))
-    except (TypeError, ValueError):
-        return None
-
-
-def _valid_positive_int(value: int | None) -> int | None:
-    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-        return None
-    return value
+    return _valid_positive_int(value)
 
 
 def _find_dashboard_row(
@@ -834,49 +871,12 @@ def _find_dashboard_row(
     return None
 
 
-def _dashboard_path(
-    *,
-    job_posting_id: int | None = None,
-    order: str = "desc",
-    application_id: int | None = None,
-    view: str = _DEFAULT_DASHBOARD_VIEW,
-) -> str:
-    if application_id is not None:
-        view = "applicants"
-
-    query = {}
-    if view != _DEFAULT_DASHBOARD_VIEW:
-        query["view"] = view
-    if job_posting_id is not None:
-        query["job_posting_id"] = str(job_posting_id)
-    if order != "desc":
-        query["order"] = order
-    if application_id is not None:
-        query["application_id"] = str(application_id)
-    if not query:
-        return "/dashboard"
-    return f"/dashboard?{urlencode(query)}"
-
-
-def _show_job_editor_unavailable() -> None:
-    notify(
-        "Der Stelleneditor ist noch nicht implementiert.",
-        kind="info",
-    )
-
-
-def _show_resume_download_unavailable() -> None:
-    notify(
-        "Der Lebenslauf-Download ist im aktuellen Servicevertrag nicht verfügbar.",
-        kind="info",
-    )
-
-
-def _show_hr_notes_unavailable() -> None:
-    notify(
-        "HR-Notizen werden im aktuellen Datenmodell noch nicht gespeichert.",
-        kind="info",
-    )
+def _open_job_editor(posting: JobPostingRead) -> None:
+    posting_id = _valid_positive_int(posting.id)
+    if posting_id is None:
+        notify("Diese Stellenanzeige kann nicht geöffnet werden.", kind="negative")
+        return
+    ui.navigate.to(_job_edit_path(posting_id))
 
 
 def _preview_job_posting(posting: JobPostingRead) -> None:
