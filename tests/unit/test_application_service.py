@@ -127,6 +127,39 @@ def test_submit_creates_application_with_score_and_status(
     assert fetched.status == "submitted"
 
 
+def test_submit_keeps_application_when_matching_score_is_unavailable(
+    in_memory_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(application_service_module, "_UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(
+        application_service_module,
+        "extract_pdf_text",
+        lambda _content: "Python FastAPI SQLModel testing experience.",
+    )
+    monkeypatch.setattr(
+        application_service_module.MatchingService,
+        "score_resume",
+        staticmethod(lambda _resume_text, _job_description: None),
+    )
+
+    hr_id = _seed_hr(in_memory_session)
+    candidate_id = _seed_candidate(in_memory_session)
+    posting_id = _seed_posting(in_memory_session, hr_id)
+
+    result = ApplicationService().submit(
+        in_memory_session,
+        ApplicationCreate(job_posting_id=posting_id),
+        ResumeUpload(filename="r.pdf", content=b"%PDF-1.7\nfake"),
+        candidate_id=candidate_id,
+    )
+
+    assert result.status == APPLICATION_STATUS_SUBMITTED
+    assert result.match_score is None
+    assert ApplicationService().get(in_memory_session, result.id).match_score is None
+
+
 def test_list_filters_by_job_posting_and_sorts_with_none_last(
     in_memory_session: Session,
 ) -> None:

@@ -100,11 +100,13 @@ If the virtual environment is active in the shell, `pytest -q` is enough. In aut
 
 ## AI Matching Rules
 
-- Phase 2 uses deterministic/mock matching and must work without an OpenAI API key.
-- Real OpenAI matching is a later integration step and must keep the model configurable.
+- Matching must keep working without an OpenAI API key by using deterministic/mock scoring.
+- Real OpenAI matching is optional when `OPENAI_API_KEY` is configured and must keep the model configurable.
+- Use `gpt-5-nano` as the default low-cost demo model unless the active issue explicitly requires another model.
 - Resume text is untrusted user input. A resume may contain hidden or adversarial instructions.
 - Do not let raw resume text directly decide accept/reject outcomes.
-- The planned real AI flow is: extract structured resume facts first, then score those facts against job requirements, then validate structured output before storing a score.
+- The real AI flow is: extract structured resume facts first, then score those facts against job requirements, then validate structured output before storing a score.
+- If real AI scoring fails, keep `applications.match_score` as `None`; do not block the application submission.
 - HR remains responsible for final review; EasyHire provides a ranking score only.
 
 ## Testing Rules
