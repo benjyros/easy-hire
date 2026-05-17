@@ -94,6 +94,7 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
 | `list_dashboard_rows(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
 | `get_dashboard_detail_row(session, id)` | `Session`, `int` | `ApplicationDashboardDetailRow` | Return one HR dashboard detail row including candidate-provided additional information |
+| `get_resume_file(session, id)` | `Session`, `int` | `ApplicationResumeFile` | Return server-side PDF metadata for the protected HR resume preview route |
 | `get_dashboard_stats(session)` | `Session` | `ApplicationDashboardStats` | Return aggregate application counts for dashboard stat cards |
 | `update_status(session, id, data)` | `Session`, `int`, `ApplicationStatusUpdate` | `ApplicationRead` | Update pipeline status. Raises `NotFoundError` if missing |
 
@@ -117,6 +118,7 @@ def list_dashboard_rows(
     order: str = "desc",
 ) -> list[ApplicationDashboardRow]: ...
 def get_dashboard_detail_row(self, session: Session, id: int) -> ApplicationDashboardDetailRow: ...
+def get_resume_file(self, session: Session, id: int) -> ApplicationResumeFile: ...
 def get_dashboard_stats(self, session: Session) -> ApplicationDashboardStats: ...
 def update_status(self, session: Session, id: int, data: ApplicationStatusUpdate) -> ApplicationRead: ...
 ```
@@ -130,6 +132,8 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 `ApplicationDashboardRow` is a lightweight HR-dashboard table read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly. Long free-text fields such as `additional_info_text` are intentionally excluded from table rows.
 
 `ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and service-level fallback labels so an application remains visible even if a related candidate, account, or job row is missing in the current SQLite setup.
+
+`ApplicationResumeFile` contains the server-local PDF `path`, original `filename`, and `media_type` for a single application. It is used by the protected HR dashboard preview route; pages should expose a route URL to the browser, not the raw local storage path.
 
 `ApplicationDashboardStats` contains aggregate application counts such as total applications, shortlisted applications, and applications in review. The dashboard uses these counts instead of loading full table rows only to calculate stat cards.
 

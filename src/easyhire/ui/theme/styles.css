@@ -237,8 +237,7 @@ pre {
 .eh-badge,
 .eh-dashboard-score,
 .eh-dashboard-status,
-.eh-dashboard-job-status,
-.eh-applicant-match-pill {
+.eh-dashboard-job-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1076,68 +1075,29 @@ pre {
 }
 
 .eh-applicant-score-value.positive,
-.eh-applicant-progress-value.positive,
 .eh-applicant-progress-fill.positive {
   color: var(--eh-success);
 }
 
 .eh-applicant-score-value.warning,
-.eh-applicant-progress-value.warning,
 .eh-applicant-progress-fill.warning {
   color: var(--eh-accent);
 }
 
 .eh-applicant-score-value.negative,
-.eh-applicant-progress-value.negative,
 .eh-applicant-progress-fill.negative {
   color: var(--eh-destructive);
 }
 
 .eh-applicant-score-value.pending,
-.eh-applicant-progress-value.pending,
 .eh-applicant-progress-fill.pending {
   color: var(--eh-muted-foreground);
 }
 
-.eh-applicant-match-pill {
-  min-height: 30px;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.eh-applicant-match-pill.positive {
-  background: var(--eh-success-soft);
-  color: var(--eh-success);
-}
-
-.eh-applicant-match-pill.warning {
-  background: var(--eh-accent-soft);
-  color: var(--eh-accent);
-}
-
-.eh-applicant-match-pill.pending {
-  background: var(--eh-secondary);
-  color: var(--eh-muted-foreground);
-}
-
-.eh-applicant-match-pill.negative {
-  background: var(--eh-destructive-soft);
-  color: var(--eh-destructive);
-}
-
-.eh-applicant-progress-column,
-.eh-applicant-progress-metric {
+.eh-applicant-progress-column {
   width: 100%;
   gap: 8px;
   min-width: 0;
-}
-
-.eh-applicant-progress-label-row {
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .eh-applicant-muted-label {
@@ -1145,13 +1105,6 @@ pre {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
-}
-
-.eh-applicant-progress-value {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.35;
-  white-space: nowrap;
 }
 
 .eh-applicant-progress-track {
@@ -1183,7 +1136,6 @@ pre {
   background: var(--eh-muted-foreground);
 }
 
-.eh-applicant-unavailable-panel,
 .eh-applicant-note-panel {
   width: 100%;
   border: 1px solid var(--eh-border);
@@ -1192,47 +1144,25 @@ pre {
   padding: 16px;
 }
 
-.eh-applicant-unavailable-panel {
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.eh-applicant-unavailable-panel .q-icon {
-  color: var(--eh-muted-foreground);
-  font-size: 32px;
-}
-
-.eh-applicant-unavailable-title {
-  color: var(--eh-foreground);
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-
 .eh-applicant-note-panel {
   gap: 8px;
 }
 
-.eh-applicant-cv-preview {
-  min-height: 360px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 24px;
-  border: 1px dashed var(--eh-border);
-  border-radius: var(--eh-radius-card);
+.eh-applicant-pdf-preview {
+  width: 100%;
+  padding: 24px;
+}
+
+.eh-applicant-pdf-frame {
+  display: block;
+  width: 100%;
+  min-height: 640px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
   background: var(--eh-background);
-  text-align: center;
 }
 
-.eh-applicant-cv-icon {
-  color: var(--eh-muted-foreground);
-  font-size: 48px;
-}
-
-.eh-applicant-download-button {
+.eh-applicant-open-resume-button {
   min-height: 36px;
   padding: 8px 14px;
   white-space: nowrap;
@@ -1250,36 +1180,8 @@ pre {
   line-height: 1.45;
 }
 
-.eh-applicant-divider {
-  width: 100%;
-  height: 1px;
-  background: var(--eh-border);
-}
-
-.eh-applicant-action-button {
-  width: 100%;
-  min-height: 44px;
-}
-
 .eh-applicant-status-select {
   width: 100%;
-}
-
-.eh-applicant-reject-button {
-  border-color: var(--eh-destructive);
-  color: var(--eh-destructive);
-}
-
-.eh-applicant-reject-button:hover {
-  background: var(--eh-destructive-soft);
-}
-
-.eh-applicant-notes-input {
-  width: 100%;
-}
-
-.eh-applicant-notes-input textarea {
-  min-height: 120px;
 }
 
 .nicegui-content:has(.eh-job-editor-page) {
@@ -2266,8 +2168,16 @@ pre {
     flex-basis: auto;
   }
 
-  .eh-applicant-download-button {
+  .eh-applicant-open-resume-button {
     width: 100%;
+  }
+
+  .eh-applicant-pdf-preview {
+    padding: 16px;
+  }
+
+  .eh-applicant-pdf-frame {
+    min-height: 520px;
   }
 
   .eh-job-editor-page,

@@ -4,6 +4,7 @@ from easyhire.services.schemas.application import (
     ApplicationDashboardRow,
     ApplicationDashboardStats,
     ApplicationRead,
+    ApplicationResumeFile,
     ApplicationStatusUpdate,
     ResumeUpload,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "ApplicationDashboardRow",
     "ApplicationDashboardStats",
     "ApplicationRead",
+    "ApplicationResumeFile",
     "ApplicationStatusUpdate",
     "ResumeUpload",
     "JobPostingCreate",
