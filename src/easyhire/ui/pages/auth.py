@@ -136,7 +136,7 @@ def register_auth_pages() -> None:
 
             try:
                 with get_session() as session:
-                    _auth_service.register(
+                    authenticated_user = _auth_service.register(
                         session,
                         email=email_input.value or "",
                         password=password_input.value or "",
@@ -148,7 +148,9 @@ def register_auth_pages() -> None:
                 return
 
             notify("Registrierung erfolgreich.", kind="positive")
-            _navigate_after_auth(_post_login_redirect(redirect_path, selected_role))
+            _navigate_after_auth(
+                _post_login_redirect(redirect_path, authenticated_user.role)
+            )
 
         with ui.column().classes("eh-auth-page"):
             with ui.column().classes("eh-auth-card"):
@@ -266,7 +268,11 @@ def _post_login_redirect(redirect_to: str, role: str | None) -> str:
 
 
 def _is_dashboard_path(path: str) -> bool:
-    return path == "/dashboard" or path.startswith("/dashboard?")
+    return (
+        path == "/dashboard"
+        or path.startswith("/dashboard?")
+        or path.startswith("/dashboard/")
+    )
 
 
 def _auth_path(path: str, redirect_to: str) -> str:

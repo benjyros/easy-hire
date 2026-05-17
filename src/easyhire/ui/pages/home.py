@@ -98,12 +98,14 @@ def register_home_page() -> None:
         return
     _is_home_page_registered = True
 
-    def public_jobs_page(job_id: int | None = None, apply: str | None = None) -> None:
+    def public_jobs_page(job_id: str | None = None, apply: str | None = None) -> None:
         apply_theme()
 
         loaded_postings = _load_published_job_postings()
         load_failed = loaded_postings is None
         postings = loaded_postings or ()
+        selected_job_id = _valid_positive_int(job_id)
+        has_job_id_parameter = job_id is not None
         department_options = _build_department_options(postings)
         location_options = _build_location_options(postings)
         filter_state = {
@@ -157,6 +159,7 @@ def register_home_page() -> None:
                 _render_job_detail_page(
                     posting,
                     is_application_visible=apply_state["visible"],
+                    show_application_section=_show_application_section_for_current_user(),
                     on_apply=lambda p=posting: toggle_application_form(p),
                 )
 
@@ -168,19 +171,23 @@ def register_home_page() -> None:
             ui.navigate.to(_jobs_path(posting))
 
         def toggle_application_form(posting: JobPostingRead) -> None:
+            if not _show_application_section_for_current_user():
+                return
+
             if apply_state["visible"]:
                 apply_state["visible"] = False
                 render_job_detail(posting)
                 return
 
-            if not _current_user_can_apply(posting):
+            candidate_id = _current_candidate_id_for_application(posting)
+            if candidate_id is None:
                 return
 
             apply_state["visible"] = True
             render_job_detail(posting)
 
         with ui.column().classes("eh-jobs-page"):
-            initial_posting = _find_posting(postings, job_id)
+            initial_posting = _find_posting(postings, selected_job_id)
 
             if load_failed:
                 _render_header()
@@ -191,14 +198,18 @@ def register_home_page() -> None:
                     )
                 return
 
-            if job_id is not None:
+            if has_job_id_parameter:
                 if initial_posting is None:
                     _render_header()
                     with ui.column().classes("eh-jobs-main"):
                         _render_job_detail_missing()
                     return
 
-                if apply == "1" and _current_user_can_apply(initial_posting):
+                if (
+                    apply == "1"
+                    and _show_application_section_for_current_user()
+                    and _current_user_can_apply(initial_posting)
+                ):
                     apply_state["visible"] = True
 
                 _render_job_detail_header(initial_posting)
@@ -368,7 +379,7 @@ def _render_job_card(
                 _render_meta_item("business_center", _format_employment_type(posting))
                 salary = _format_salary(posting)
                 if salary:
-                    _render_meta_item("schedule", salary)
+                    _render_meta_item("attach_money", salary)
 
             ui.label(posting.description).classes("eh-job-description")
 
@@ -386,16 +397,18 @@ def _render_job_detail_page(
     posting: JobPostingRead,
     *,
     is_application_visible: bool,
+    show_application_section: bool,
     on_apply: Callable[[], None],
 ) -> None:
     with ui.column().classes("eh-job-detail-page"):
         _render_job_detail_content(
             posting,
             is_application_visible=is_application_visible,
+            show_application_section=show_application_section,
             on_apply=on_apply,
         )
 
-        if is_application_visible:
+        if show_application_section and is_application_visible:
             _render_application_form(posting, embedded=True)
 
 
@@ -417,6 +430,7 @@ def _render_job_detail_content(
     posting: JobPostingRead,
     *,
     is_application_visible: bool,
+    show_application_section: bool,
     on_apply: Callable[[], None],
 ) -> None:
     with ui.column().classes("eh-job-detail-stack"):
@@ -439,7 +453,7 @@ def _render_job_detail_content(
                 posting.nice_to_have_text,
                 marker="bullet",
             )
-        if not is_application_visible:
+        if show_application_section and not is_application_visible:
             _render_application_cta(on_apply)
 
 
@@ -762,7 +776,13 @@ def _render_meta_item(icon: str, text: str) -> None:
 
 
 def _current_user_can_apply(posting: JobPostingRead | None = None) -> bool:
-    return _current_candidate_id_for_application(posting) is not None
+    return _current_candidate_id_from_session() is not None
+
+
+def _show_application_section_for_current_user() -> bool:
+    if not is_authenticated():
+        return True
+    return get_role() == ROLE_CANDIDATE
 
 
 def _current_candidate_id_for_application(
@@ -792,6 +812,21 @@ def _current_candidate_id_for_application(
     return candidate_id
 
 
+def _current_candidate_id_from_session() -> int | None:
+    if not is_authenticated() or get_role() != ROLE_CANDIDATE:
+        return None
+
+    candidate_id = get_candidate_id()
+    if (
+        not isinstance(candidate_id, int)
+        or isinstance(candidate_id, bool)
+        or candidate_id <= 0
+    ):
+        return None
+
+    return candidate_id
+
+
 def _find_posting(
     postings: tuple[JobPostingRead, ...],
     posting_id: int | None,
@@ -803,6 +838,28 @@ def _find_posting(
         if posting.id == posting_id:
             return posting
     return None
+
+
+def _valid_positive_int(value: object | None) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+
+    if isinstance(value, int):
+        parsed = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            parsed = int(text)
+        except ValueError:
+            return None
+    else:
+        return None
+
+    if parsed <= 0:
+        return None
+    return parsed
 
 
 def _matches_filters(
