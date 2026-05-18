@@ -7,9 +7,8 @@ from sqlmodel import Session, select
 from easyhire.db.models import JobPosting
 from easyhire.db.models.job_posting import (
     EMPLOYMENT_FULL_TIME,
+    JOB_CLOSE_OR_ARCHIVE_STATUSES,
     JOB_LOCATION_HYBRID,
-    JOB_STATUS_ARCHIVED,
-    JOB_STATUS_CLOSED,
     JOB_STATUS_DRAFT,
     JOB_STATUS_PUBLISHED,
 )
@@ -101,7 +100,7 @@ class JobPostingRepository:
         job_posting_id: int,
         status: str,
     ) -> JobPosting | None:
-        if status not in {JOB_STATUS_CLOSED, JOB_STATUS_ARCHIVED}:
+        if status not in JOB_CLOSE_OR_ARCHIVE_STATUSES:
             raise ValueError("status must be 'closed' or 'archived'")
 
         return self.update(session, job_posting_id, {"status": status})

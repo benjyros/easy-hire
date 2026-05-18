@@ -6,6 +6,7 @@ from easyhire.db.models.timestamps import utc_now
 
 ROLE_CANDIDATE = "candidate"
 ROLE_HR_MANAGER = "hr_manager"
+USER_ROLES = frozenset({ROLE_CANDIDATE, ROLE_HR_MANAGER})
 
 
 class UserAccount(SQLModel, table=True):

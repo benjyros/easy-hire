@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
 from nicegui import ui
@@ -31,6 +31,8 @@ from easyhire.ui.pages.dashboard_shared import (
     render_job_status_badge as _render_job_status_badge,
     valid_positive_int,
 )
+from easyhire.utils.formatting import DEFAULT_CURRENCY, format_decimal_input
+from easyhire.utils.parsing import normalize_text, parse_optional_decimal
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
@@ -402,7 +404,7 @@ def _build_job_posting_payload(
     if salary_min is not None and salary_max is not None and salary_max < salary_min:
         errors.append("Der maximale Lohn darf nicht kleiner als der minimale Lohn sein.")
 
-    currency = values.currency or "CHF"
+    currency = values.currency or DEFAULT_CURRENCY
     if len(currency) != 3:
         errors.append("Die Währung muss als dreistelliger ISO-Code angegeben werden.")
 
@@ -501,7 +503,7 @@ def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:
             nice_to_have_text="",
             salary_min="",
             salary_max="",
-            currency="CHF",
+            currency=DEFAULT_CURRENCY,
             status=JOB_STATUS_DRAFT,
         )
 
@@ -517,16 +519,13 @@ def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:
         nice_to_have_text=posting.nice_to_have_text or "",
         salary_min=_format_decimal_input(posting.salary_min),
         salary_max=_format_decimal_input(posting.salary_max),
-        currency=posting.currency or "CHF",
+        currency=posting.currency or DEFAULT_CURRENCY,
         status=posting.status,
     )
 
 
 def _field_text(field: Any) -> str:
-    value = getattr(field, "value", "")
-    if value is None:
-        return ""
-    return str(value).strip()
+    return normalize_text(getattr(field, "value", ""))
 
 
 def _parse_optional_decimal(
@@ -534,31 +533,18 @@ def _parse_optional_decimal(
     label: str,
     errors: list[str],
 ) -> Decimal | None:
-    normalized = value.replace("'", "").replace(" ", "")
-    if not normalized:
-        return None
-    if "," in normalized and "." not in normalized:
-        normalized = normalized.replace(",", ".")
-
     try:
-        parsed = Decimal(normalized)
-    except (InvalidOperation, ValueError):
+        return parse_optional_decimal(value)
+    except ValueError as error:
+        if str(error) == "must not be negative":
+            errors.append(f"{label} darf nicht negativ sein.")
+            return None
         errors.append(f"{label} muss eine positive Zahl sein.")
         return None
-
-    if not parsed.is_finite():
-        errors.append(f"{label} muss eine positive Zahl sein.")
-        return None
-    if parsed < 0:
-        errors.append(f"{label} darf nicht negativ sein.")
-        return None
-    return parsed
 
 
 def _format_decimal_input(value: Decimal | None) -> str:
-    if value is None:
-        return ""
-    return format(value, ".2f")
+    return format_decimal_input(value)
 
 
 def _current_hr_user_account_id() -> int | None:

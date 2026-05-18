@@ -1,7 +1,6 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from nicegui import ui
@@ -49,6 +48,12 @@ from easyhire.ui.pages.dashboard_shared import (
     valid_positive_int as _valid_positive_int,
 )
 from easyhire.ui.theme import apply_theme
+from easyhire.utils.formatting import (
+    clamp_percentage,
+    format_date,
+    format_percentage,
+    format_salary,
+)
 
 _logger = logging.getLogger(__name__)
 _application_service = ApplicationService()
@@ -937,15 +942,11 @@ def _update_application_status(
 
 
 def _format_match_score(score: int | None) -> str:
-    if score is None:
-        return "Ausstehend"
-    return f"{score}%"
+    return format_percentage(score, missing="Ausstehend")
 
 
 def _bounded_score(score: int | None) -> int:
-    if score is None:
-        return 0
-    return max(0, min(score, 100))
+    return clamp_percentage(score)
 
 
 def _match_quality_class(score: int | None) -> str:
@@ -968,7 +969,7 @@ def _candidate_initials(name: str) -> str:
 
 
 def _format_date(value: datetime) -> str:
-    return value.strftime("%Y-%m-%d")
+    return format_date(value)
 
 
 def _format_job_posted(value: datetime | None) -> str:
@@ -978,20 +979,4 @@ def _format_job_posted(value: datetime | None) -> str:
 
 
 def _format_salary(posting: JobPostingRead) -> str | None:
-    currency = posting.currency or "CHF"
-    salary_min = _format_money(posting.salary_min)
-    salary_max = _format_money(posting.salary_max)
-
-    if salary_min and salary_max:
-        return f"{currency} {salary_min} - {salary_max}"
-    if salary_min:
-        return f"Ab {currency} {salary_min}"
-    if salary_max:
-        return f"Bis {currency} {salary_max}"
-    return None
-
-
-def _format_money(value: Decimal | None) -> str | None:
-    if value is None:
-        return None
-    return f"{int(value):,}".replace(",", "'")
+    return format_salary(posting.salary_min, posting.salary_max, posting.currency)
