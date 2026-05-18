@@ -1,7 +1,9 @@
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from sqlite3 import Connection as SQLiteConnection
+from typing import Any, Iterator
 
+from sqlalchemy import event
 from sqlmodel import SQLModel, Session, create_engine
 
 DATABASE_PATH = Path(__file__).resolve().parents[3] / "data" / "sqlite" / "easyhire.db"
@@ -12,6 +14,19 @@ engine = create_engine(
     DATABASE_URL,
     connect_args={"check_same_thread": False},
 )
+
+
+def enable_sqlite_foreign_keys(
+    dbapi_connection: SQLiteConnection,
+    _connection_record: Any,
+) -> None:
+    """Enable foreign-key enforcement for each SQLite connection."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
+event.listen(engine, "connect", enable_sqlite_foreign_keys)
 
 
 def create_db_and_tables() -> None:

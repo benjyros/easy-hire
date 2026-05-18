@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, Text
+from sqlalchemy import Column, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from easyhire.db.models.timestamps import utc_now
@@ -27,6 +27,13 @@ class Application(SQLModel, table=True):
     """Candidate application for a single job posting."""
 
     __tablename__ = "applications"
+    __table_args__ = (
+        UniqueConstraint(
+            "candidate_id",
+            "job_posting_id",
+            name="uq_applications_candidate_job_posting",
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     candidate_id: int = Field(foreign_key="candidates.id", index=True)

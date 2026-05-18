@@ -114,6 +114,8 @@ class JobPostingService:
         merged_published_at = changes.get("published_at", posting.published_at)
         if merged_status == JOB_STATUS_PUBLISHED and merged_published_at is None:
             changes["published_at"] = utc_now()
+        elif merged_status != JOB_STATUS_PUBLISHED:
+            changes["published_at"] = None
 
         updated = self._repository.update(session, job_posting_id, changes)
         if updated is None:

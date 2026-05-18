@@ -124,13 +124,7 @@ class ApplicationRepository:
         *,
         job_posting_id: int | None = None,
     ) -> list[ApplicationDashboardRecord]:
-        """Return lightweight HR dashboard rows.
-
-        Related candidate, job posting, or account rows can be missing because
-        SQLite foreign-key restrictions are not enabled in the current project
-        setup. The outer joins keep the application visible so the service can
-        render fallback labels instead of silently hiding hiring activity.
-        """
+        """Return lightweight HR dashboard rows."""
         statement = (
             select(
                 Application.id,
