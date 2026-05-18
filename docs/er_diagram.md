@@ -129,7 +129,7 @@ This document captures the planned target domain model for EasyHire.
 
 ## Important modeling notes
 
-- The current bootstrap model in `src/easyhire/db/models/candidate.py` is not the final schema yet.
+- The current SQLModel classes under `src/easyhire/db/models/` are the project schema for the course submission.
 - `match_score` belongs on `Application`, not on `Candidate`, because scoring is specific to one candidate applying to one job posting.
 - Resume PDFs should be stored as local files referenced from `applications`, not as raw binary inside SQLite.
 - If the project later needs multiple documents per application, the resume fields can be extracted into a dedicated `application_documents` table as a later refactor.

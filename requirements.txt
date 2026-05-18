@@ -1,6 +1,8 @@
 fastapi==0.135.3
 nicegui==3.10.0
 sqlmodel==0.0.38
+SQLAlchemy==2.0.48
+pydantic==2.13.0
 pwdlib[argon2]==0.3.0
 pypdf==6.11.0
 openai==2.37.0

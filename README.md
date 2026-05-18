@@ -2,7 +2,7 @@
 
 AI-powered CV screening that ranks candidates by match score so HR teams spend less time on manual review.
 
-![Status](https://img.shields.io/badge/status-Phase%201%20–%20Planning%20%26%20Contracts-blue)
+![Status](https://img.shields.io/badge/status-course%20submission%20ready-green)
 
 <!-- TODO: Replace with an actual screenshot once the UI is implemented -->
 <!-- ![UI Showcase](docs/ui-images/ui_showcase.png) -->
@@ -15,7 +15,6 @@ AI-powered CV screening that ranks candidates by match score so HR teams spend l
 - [Scenario](#-scenario)
 - [Architecture](#️-architecture)
 - [AI Agent Instructions](#-ai-agent-instructions)
-- [Bootstrap Example](#-bootstrap-example)
 - [Project Structure](#-project-structure)
 - [App Flow](#-app-flow)
 - [Database Overview](#️-database-overview)
@@ -83,7 +82,6 @@ easy-hire/
 │   │   └── settings.py         # Frozen dataclass loaded from env vars
 │   ├── services/
 │   │   ├── auth_service.py         # Registration, login, logout
-│   │   ├── candidate_service.py    # Candidate business logic
 │   │   ├── job_posting_service.py  # Job posting business logic
 │   │   ├── application_service.py  # Application submission & workflow
 │   │   └── matching_service.py     # CV-to-job AI scoring (mock or OpenAI)
@@ -94,6 +92,7 @@ easy-hire/
 │   │   │   ├── job_posting.py      # JobPosting SQLModel table
 │   │   │   └── application.py      # Application SQLModel table
 │   │   ├── repositories/
+│   │   │   ├── user_account_repository.py  # CRUD for user accounts
 │   │   │   ├── candidate_repository.py     # CRUD for candidates
 │   │   │   ├── job_posting_repository.py   # CRUD for job postings
 │   │   │   └── application_repository.py   # CRUD for applications
@@ -101,11 +100,13 @@ easy-hire/
 │   └── ui/
 │       ├── pages/
 │       │   ├── auth.py             # Login and registration pages
-│       │   ├── home.py             # Bootstrap page (/)
-│       │   └── job_postings.py     # Job listings page (/jobs)
+│       │   ├── home.py             # Public jobs and candidate application page (/)
+│       │   ├── dashboard.py        # HR dashboard and application workflow
+│       │   └── dashboard_job_editor.py # HR job create/edit pages
 │       ├── components/             # Reusable UI components and auth navigation
 │       └── theme/                  # Visual styling tokens
 ├── tests/
+│   ├── db/
 │   ├── unit/
 │   └── integration/
 └── data/sqlite/            # Local DB file (gitignored)
@@ -126,7 +127,7 @@ easy-hire/
 
 ## 🗄️ Database Overview
 
-Planned table structure — finalised in the ER diagram:
+Current table structure — aligned with the ER diagram:
 
 | Table | Key Fields | Relations |
 |---|---|---|
@@ -138,7 +139,8 @@ Planned table structure — finalised in the ER diagram:
 Recommended constraints and behavior:
 
 - Authentication data lives in `user_accounts`; candidate profile data lives in `candidates`.
-- One candidate should not be able to apply to the same job posting twice.
+- SQLite foreign keys are enabled on each database connection.
+- One candidate cannot apply to the same job posting twice; `applications` enforces `UNIQUE (candidate_id, job_posting_id)`.
 - `match_score` belongs on `applications`, not on `candidates`.
 - Resume PDFs should be stored as local files, for example under `data/uploads/`; SQLite should keep only the path, metadata, and extracted text.
 - Ownership and identity fields should come from the authenticated session on the server, not from client-submitted IDs.
@@ -153,6 +155,8 @@ Recommended constraints and behavior:
 |---|---|
 | NiceGUI | Browser UI in pure Python, no JS needed (built on FastAPI) |
 | SQLModel | ORM/data models built on SQLAlchemy and Pydantic |
+| SQLAlchemy | Database engine, constraints, and SQLite connection events used directly by SQLModel |
+| Pydantic | Structured validation models used through SQLModel and matching schemas |
 | pwdlib | Password hashing with current recommended defaults such as Argon2 |
 | OpenAI | AI API — CV-to-job matching and scoring |
 | pytest | Testing — unit and integration test runner |
@@ -192,8 +196,8 @@ Recommended constraints and behavior:
 **Goal:** Submit personal details, a resume PDF, and optional additional information for an open job posting.
 
 **Main flow:**
-1. Applicant opens the `/apply` page
-2. Applicant fills in full name, email, selects a job posting from the dropdown
+1. Applicant opens the public home page `/`
+2. Applicant logs in or registers, selects a published job posting, and opens the application form
 3. Applicant uploads their resume PDF and enters optional additional information
 4. Applicant clicks Submit
 5. System creates the application record with status `submitted`
@@ -235,13 +239,13 @@ Recommended constraints and behavior:
 
 **Actor:** HR manager
 
-**Goal:** Create, update, or delete a job posting so applicants can apply and the AI has requirements to score against.
+**Goal:** Create, update, close, or archive a job posting so applicants can apply and the AI has requirements to score against.
 
 **Main flow:**
-1. HR manager opens the `/job-postings` page
-2. HR manager clicks "New Posting", fills in title and description, clicks Save
+1. HR manager opens `/dashboard`
+2. HR manager clicks the new-job action, fills in title, metadata, description, and requirements, then saves
 3. System creates the job posting and adds it to the list
-4. HR manager can edit or delete any existing posting from the same page
+4. HR manager can edit, close, or archive existing postings from the dashboard job editor
 
 ---
 
@@ -285,6 +289,7 @@ export EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS="900"
 
 If `EASYHIRE_UI_STORAGE_SECRET` is not set, the bootstrap uses a local development default so `app.storage.user` works out of the box.
 If `OPENAI_API_KEY` is not set, EasyHire uses deterministic mock scoring so the app still works without API access. Keep `gpt-5-nano` for the lowest-cost demo configuration unless a test explicitly needs another model.
+If table constraints change during development, delete the ignored local `data/sqlite/easyhire.db` before the next demo run so `create_all()` can create a fresh course-scope database.
 
 ### Daily workflow
 
@@ -337,8 +342,8 @@ pytest -q
 Single test file:
 
 ```bash
-pytest tests/unit/test_candidate_model.py
 pytest tests/unit/test_security.py
+pytest tests/db/test_application_repository.py
 pytest tests/integration/test_app_bootstrap.py
 ```
 
@@ -353,7 +358,7 @@ Pure Python — no JS build step. The whole team can contribute to the frontend 
 NiceGUI is built on top of FastAPI and already runs inside a FastAPI application in this project. We keep a small FastAPI layer for application startup and lifespan handling, while the NiceGUI pages call Python services directly without a separate REST API for the bootstrap flow.
 
 **Q: Why SQLite?**
-Simplicity for a student project. Render supports it with ephemeral storage, which is accepted for this use case.
+Simplicity for a student project. SQLModel creates the local SQLite tables with `create_all()`, and the project explicitly enables SQLite foreign-key enforcement. Render supports SQLite with ephemeral storage, which is accepted for this course-scope use case but not intended as a production database.
 
 **Q: Is `app.storage.user` a good choice for login state in NiceGUI?**
 Yes, for this project scope. NiceGUI documents `app.storage.user` as server-persisted user storage identified via the browser session cookie and shared across browser tabs. It requires a `storage_secret`, which the current app bootstrap already supports. Store only stable session facts there, for example `user_account_id`, `role`, and optionally `candidate_id`. Do not store a separate `is_authenticated` flag when it can be derived from the presence of a logged-in user.
