@@ -25,6 +25,9 @@ from easyhire.db.models.job_posting import (
 from easyhire.utils.parsing import parse_positive_int as valid_positive_int
 
 DEFAULT_DASHBOARD_VIEW = "jobs"
+DEFAULT_APPLICATION_SORT_BY = "match_score"
+DEFAULT_SUBMITTED_AT_ORDER = "asc"
+VALID_APPLICATION_SORT_FIELDS = {"match_score", "submitted_at"}
 VALID_SORT_ORDERS = {"asc", "desc"}
 VALID_DASHBOARD_VIEWS = {"applicants", "jobs"}
 
@@ -60,9 +63,12 @@ LOCATION_TYPE_LABELS = {
 def dashboard_path(
     *,
     job_posting_id: int | None = None,
+    sort_by: str = DEFAULT_APPLICATION_SORT_BY,
     order: str = "desc",
+    submitted_at_order: str = DEFAULT_SUBMITTED_AT_ORDER,
     application_id: int | None = None,
     view: str = DEFAULT_DASHBOARD_VIEW,
+    job_status: str | None = None,
 ) -> str:
     if application_id is not None:
         view = "applicants"
@@ -72,10 +78,19 @@ def dashboard_path(
         query["view"] = view
     if job_posting_id is not None:
         query["job_posting_id"] = str(job_posting_id)
-    if order != "desc":
+    if view == "applicants" and sort_by != DEFAULT_APPLICATION_SORT_BY:
+        query["sort_by"] = sort_by
+    if view == "applicants" and order != "desc":
         query["order"] = order
+    if (
+        view == "applicants"
+        and submitted_at_order != DEFAULT_SUBMITTED_AT_ORDER
+    ):
+        query["submitted_at_order"] = submitted_at_order
     if application_id is not None:
         query["application_id"] = str(application_id)
+    if view == "jobs" and job_status:
+        query["job_status"] = job_status
     if not query:
         return "/dashboard"
     return f"/dashboard?{urlencode(query)}"
