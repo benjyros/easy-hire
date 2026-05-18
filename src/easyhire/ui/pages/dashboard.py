@@ -37,8 +37,11 @@ from easyhire.ui.pages.dashboard_job_editor import (
 )
 from easyhire.ui.pages.dashboard_shared import (
     APPLICATION_STATUS_LABELS as _STATUS_LABELS,
+    DEFAULT_APPLICATION_SORT_BY as _DEFAULT_APPLICATION_SORT_BY,
+    DEFAULT_SUBMITTED_AT_ORDER as _DEFAULT_SUBMITTED_AT_ORDER,
     DEFAULT_DASHBOARD_VIEW as _DEFAULT_DASHBOARD_VIEW,
     EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
+    JOB_STATUS_LABELS as _JOB_STATUS_LABELS,
     VALID_DASHBOARD_VIEWS as _VALID_DASHBOARD_VIEWS,
     VALID_SORT_ORDERS as _VALID_SORT_ORDERS,
     dashboard_path as _dashboard_path,
@@ -61,7 +64,16 @@ _job_posting_service = JobPostingService()
 _is_dashboard_page_registered = False
 
 _ALL_JOBS_VALUE = ""
+_ALL_JOB_STATUSES_VALUE = ""
 _APPLICATION_RESUME_ROUTE = "/dashboard/applications/{application_id}/resume"
+_MATCH_SCORE_ORDER_OPTIONS = {
+    "desc": "Höchster zuerst",
+    "asc": "Niedrigster zuerst",
+}
+_SUBMITTED_AT_ORDER_OPTIONS = {
+    "asc": "Älteste zuerst",
+    "desc": "Neueste zuerst",
+}
 
 
 @dataclass(frozen=True)
@@ -91,25 +103,40 @@ def register_dashboard_page() -> None:
     @ui.page("/dashboard")
     def dashboard_page(
         job_posting_id: str | None = None,
+        sort_by: str = _DEFAULT_APPLICATION_SORT_BY,
         order: str = "desc",
+        submitted_at_order: str = _DEFAULT_SUBMITTED_AT_ORDER,
         application_id: str | None = None,
         view: str = _DEFAULT_DASHBOARD_VIEW,
+        job_status: str | None = None,
     ) -> None | RedirectResponse:
         selected_job_id = _valid_positive_int(job_posting_id)
         selected_application_id = _valid_positive_int(application_id)
-        sort_order = order if order in _VALID_SORT_ORDERS else "desc"
+        match_score_order = _selected_sort_order(order, default="desc")
+        submitted_order = _selected_sort_order(
+            submitted_at_order,
+            default=_DEFAULT_SUBMITTED_AT_ORDER,
+        )
+        if sort_by == "submitted_at" and order in _VALID_SORT_ORDERS:
+            match_score_order = "desc"
+            submitted_order = order
         current_view = (
             view if view in _VALID_DASHBOARD_VIEWS else _DEFAULT_DASHBOARD_VIEW
         )
+        selected_job_status = _selected_job_status(job_status)
         if selected_application_id is not None:
             current_view = "applicants"
 
         if not is_authenticated():
             redirect_to = _dashboard_path(
                 job_posting_id=selected_job_id,
-                order=sort_order,
+                order=match_score_order,
+                submitted_at_order=submitted_order,
                 application_id=selected_application_id,
                 view=current_view,
+                job_status=(
+                    selected_job_status if current_view == "jobs" else None
+                ),
             )
             return RedirectResponse(auth_login_path(redirect_to))
 
@@ -121,7 +148,8 @@ def register_dashboard_page() -> None:
 
         data = _load_dashboard_data(
             job_posting_id=selected_job_id if current_view == "applicants" else None,
-            order=sort_order,
+            match_score_order=match_score_order,
+            submitted_at_order=submitted_order,
             application_id=selected_application_id,
         )
 
@@ -141,14 +169,16 @@ def register_dashboard_page() -> None:
                     _render_applicant_detail_page(
                         selected_row,
                         selected_job_id=selected_job_id,
-                        sort_order=sort_order,
+                        match_score_order=match_score_order,
+                        submitted_at_order=submitted_order,
                     )
                     return None
 
                 if selected_application_id is not None:
                     _render_application_not_found(
                         selected_job_id=selected_job_id,
-                        sort_order=sort_order,
+                        match_score_order=match_score_order,
+                        submitted_at_order=submitted_order,
                     )
                     return None
 
@@ -156,19 +186,27 @@ def register_dashboard_page() -> None:
                 _render_tabs(current_view)
 
                 if current_view == "jobs":
-                    _render_job_openings(postings)
+                    _render_job_status_filter(
+                        selected_job_status=selected_job_status,
+                    )
+                    _render_job_openings(
+                        postings,
+                        selected_job_status=selected_job_status,
+                    )
                     return None
 
                 _render_controls(
                     postings=postings,
                     selected_job_id=selected_job_id,
-                    sort_order=sort_order,
+                    match_score_order=match_score_order,
+                    submitted_at_order=submitted_order,
                 )
 
                 _render_applications_table(
                     rows,
                     selected_job_id=selected_job_id,
-                    sort_order=sort_order,
+                    match_score_order=match_score_order,
+                    submitted_at_order=submitted_order,
                     selected_application_id=selected_application_id,
                 )
 
@@ -223,7 +261,8 @@ def register_dashboard_page() -> None:
 def _load_dashboard_data(
     *,
     job_posting_id: int | None,
-    order: str,
+    match_score_order: str,
+    submitted_at_order: str,
     application_id: int | None,
 ) -> DashboardData | None:
     try:
@@ -232,8 +271,8 @@ def _load_dashboard_data(
             rows = _application_service.list_dashboard_rows(
                 session,
                 job_posting_id=job_posting_id,
-                sort_by="match_score",
-                order=order,
+                order=match_score_order,
+                submitted_at_order=submitted_at_order,
             )
             application_stats = _application_service.get_dashboard_stats(session)
             selected_row = None
@@ -314,7 +353,8 @@ def _render_load_error() -> None:
 def _render_application_not_found(
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     with ui.column().classes("eh-dashboard-empty-card"):
         ui.label("Bewerbung nicht gefunden.").classes("eh-h2")
@@ -328,7 +368,8 @@ def _render_application_not_found(
             on_click=lambda: ui.navigate.to(
                 _dashboard_path(
                     job_posting_id=selected_job_id,
-                    order=sort_order,
+                    order=match_score_order,
+                    submitted_at_order=submitted_at_order,
                     view="applicants",
                 )
             ),
@@ -417,7 +458,16 @@ def _render_tabs(current_view: str) -> None:
             ui.label("Bewerbungen")
 
 
-def _render_job_openings(postings: list[JobPostingRead]) -> None:
+def _render_job_openings(
+    postings: list[JobPostingRead],
+    *,
+    selected_job_status: str | None,
+) -> None:
+    filtered_postings = _filter_job_postings_by_status(
+        postings,
+        selected_job_status,
+    )
+
     with ui.column().classes("eh-dashboard-card"):
         with ui.row().classes("eh-dashboard-card-header"):
             with ui.column().classes("eh-dashboard-title-group"):
@@ -439,9 +489,38 @@ def _render_job_openings(postings: list[JobPostingRead]) -> None:
                 )
             return
 
+        if not filtered_postings:
+            status_label = _JOB_STATUS_LABELS.get(
+                selected_job_status or "",
+                "diesem Status",
+            )
+            with ui.column().classes("eh-dashboard-empty-card"):
+                ui.label(f"Keine Stellenanzeigen mit Status {status_label}.").classes(
+                    "eh-h3"
+                )
+                ui.label(
+                    "Passe den Statusfilter an, um weitere Stellenanzeigen zu sehen."
+                ).classes("eh-body eh-text-muted")
+            return
+
         with ui.column().classes("eh-dashboard-job-list"):
-            for posting in sorted(postings, key=_job_sort_key):
+            for posting in sorted(filtered_postings, key=_job_sort_key):
                 _render_job_opening_row(posting)
+
+
+def _render_job_status_filter(
+    *,
+    selected_job_status: str | None,
+) -> None:
+    with ui.row().classes("eh-dashboard-controls"):
+        ui.select(
+            _build_job_status_options(),
+            label="Status filtern",
+            value=selected_job_status or _ALL_JOB_STATUSES_VALUE,
+            on_change=lambda event: ui.navigate.to(
+                _dashboard_path(job_status=_selected_job_status(event.value))
+            ),
+        ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
 
 def _render_job_opening_row(posting: JobPostingRead) -> None:
@@ -509,7 +588,8 @@ def _render_controls(
     *,
     postings: list[JobPostingRead],
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     with ui.row().classes("eh-dashboard-controls"):
         job_options = _build_job_options(postings)
@@ -524,25 +604,38 @@ def _render_controls(
             on_change=lambda event: ui.navigate.to(
                 _dashboard_path(
                     job_posting_id=_selected_job_id(event.value),
-                    order=sort_order,
+                    order=match_score_order,
+                    submitted_at_order=submitted_at_order,
                     view="applicants",
                 )
             ),
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
         ui.select(
-            {
-                "desc": "Höchster Match-Score",
-                "asc": "Niedrigster Match-Score",
-            },
-            label="Nach Match-Score sortieren",
-            value=sort_order,
-            on_change=lambda event: ui.navigate.to(
-                _dashboard_path(
-                    job_posting_id=selected_job_id,
-                    order=str(event.value or "desc"),
-                    view="applicants",
-                )
+            _MATCH_SCORE_ORDER_OPTIONS,
+            label="Match-Score",
+            value=match_score_order,
+            on_change=lambda event: _navigate_to_application_sort(
+                selected_job_id=selected_job_id,
+                match_score_order=_selected_sort_order(
+                    event.value,
+                    default="desc",
+                ),
+                submitted_at_order=submitted_at_order,
+            ),
+        ).props("outlined dense").classes("eh-input eh-dashboard-filter")
+
+        ui.select(
+            _SUBMITTED_AT_ORDER_OPTIONS,
+            label="Eingereicht am",
+            value=submitted_at_order,
+            on_change=lambda event: _navigate_to_application_sort(
+                selected_job_id=selected_job_id,
+                match_score_order=match_score_order,
+                submitted_at_order=_selected_sort_order(
+                    event.value,
+                    default=_DEFAULT_SUBMITTED_AT_ORDER,
+                ),
             ),
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
@@ -551,7 +644,8 @@ def _render_applicant_detail_page(
     row: ApplicationDashboardDetailRow,
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     with ui.column().classes("eh-applicant-detail-page"):
         action_button(
@@ -561,7 +655,8 @@ def _render_applicant_detail_page(
             on_click=lambda: ui.navigate.to(
                 _dashboard_path(
                     job_posting_id=selected_job_id,
-                    order=sort_order,
+                    order=match_score_order,
+                    submitted_at_order=submitted_at_order,
                     view="applicants",
                 )
             ),
@@ -588,7 +683,8 @@ def _render_applicant_detail_page(
                 _render_application_actions_card(
                     row,
                     selected_job_id=selected_job_id,
-                    sort_order=sort_order,
+                    match_score_order=match_score_order,
+                    submitted_at_order=submitted_at_order,
                 )
 
 
@@ -669,7 +765,8 @@ def _render_application_actions_card(
     row: ApplicationDashboardDetailRow,
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     with ui.column().classes("eh-applicant-card"):
         _render_applicant_card_header("Workflow-Status")
@@ -683,7 +780,8 @@ def _render_application_actions_card(
                     row.status,
                     event.value,
                     selected_job_id=selected_job_id,
-                    sort_order=sort_order,
+                    match_score_order=match_score_order,
+                    submitted_at_order=submitted_at_order,
                 ),
             ).props("outlined dense").classes("eh-input eh-applicant-status-select")
 
@@ -714,14 +812,20 @@ def _render_applications_table(
     rows: list[ApplicationDashboardRow],
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
     selected_application_id: int | None,
 ) -> None:
     with ui.column().classes("eh-dashboard-card"):
         with ui.row().classes("eh-dashboard-card-header"):
             with ui.column().classes("eh-dashboard-title-group"):
                 ui.label("Bewerbungen").classes("eh-h2")
-                ui.label("Bewerbungen nach Match-Score sortiert").classes(
+                ui.label(
+                    _application_sort_subtitle(
+                        match_score_order,
+                        submitted_at_order,
+                    )
+                ).classes(
                     "eh-body eh-text-muted"
                 )
 
@@ -755,7 +859,8 @@ def _render_applications_table(
                     lambda _, row_id=row.id: ui.navigate.to(
                         _dashboard_path(
                             job_posting_id=selected_job_id,
-                            order=sort_order,
+                            order=match_score_order,
+                            submitted_at_order=submitted_at_order,
                             application_id=row_id,
                             view="applicants",
                         )
@@ -794,6 +899,71 @@ def _render_status_badge(status: str) -> None:
 def _job_sort_key(posting: JobPostingRead) -> tuple[int, str]:
     status_order = 0 if posting.status == JOB_STATUS_PUBLISHED else 1
     return status_order, posting.title.casefold()
+
+
+def _filter_job_postings_by_status(
+    postings: list[JobPostingRead],
+    selected_job_status: str | None,
+) -> list[JobPostingRead]:
+    if selected_job_status is None:
+        return postings
+    return [
+        posting for posting in postings if posting.status == selected_job_status
+    ]
+
+
+def _selected_sort_order(value: object, *, default: str) -> str:
+    order = str(value or "")
+    if order in _VALID_SORT_ORDERS:
+        return order
+    return default
+
+
+def _navigate_to_application_sort(
+    *,
+    selected_job_id: int | None,
+    match_score_order: str,
+    submitted_at_order: str,
+) -> None:
+    ui.navigate.to(
+        _dashboard_path(
+            job_posting_id=selected_job_id,
+            order=match_score_order,
+            submitted_at_order=submitted_at_order,
+            view="applicants",
+        )
+    )
+
+
+def _application_sort_subtitle(
+    match_score_order: str,
+    submitted_at_order: str,
+) -> str:
+    score_text = (
+        "Höchster Score zuerst"
+        if match_score_order == "desc"
+        else "Niedrigster Score zuerst"
+    )
+    submitted_text = (
+        "älteste Bewerbung zuerst"
+        if submitted_at_order == "asc"
+        else "neueste Bewerbung zuerst"
+    )
+    return f"{score_text}, bei Gleichstand {submitted_text}."
+
+
+def _build_job_status_options() -> dict[str, str]:
+    return {
+        _ALL_JOB_STATUSES_VALUE: "Alle anzeigen",
+        **_JOB_STATUS_LABELS,
+    }
+
+
+def _selected_job_status(value: object) -> str | None:
+    status = str(value or "")
+    if status in _JOB_STATUS_LABELS:
+        return status
+    return None
 
 
 def _build_job_options(postings: list[JobPostingRead]) -> dict[str, str]:
@@ -885,7 +1055,8 @@ def _handle_status_change(
     selected_status: object,
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     status = str(selected_status or "")
     if status == current_status:
@@ -898,7 +1069,8 @@ def _handle_status_change(
         application_id,
         status,
         selected_job_id=selected_job_id,
-        sort_order=sort_order,
+        match_score_order=match_score_order,
+        submitted_at_order=submitted_at_order,
     )
 
 
@@ -907,7 +1079,8 @@ def _update_application_status(
     status: str,
     *,
     selected_job_id: int | None,
-    sort_order: str,
+    match_score_order: str,
+    submitted_at_order: str,
 ) -> None:
     try:
         with get_session() as session:
@@ -934,7 +1107,8 @@ def _update_application_status(
     ui.navigate.to(
         _dashboard_path(
             job_posting_id=selected_job_id,
-            order=sort_order,
+            order=match_score_order,
+            submitted_at_order=submitted_at_order,
             application_id=application_id,
             view="applicants",
         )

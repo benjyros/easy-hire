@@ -27,10 +27,7 @@ from easyhire.services.schemas.application import (
     ApplicationStatusUpdate,
     ResumeUpload,
 )
-from easyhire.utils.sorting import (
-    sort_by_optional_value_then_id,
-    sort_by_value_then_id,
-)
+from easyhire.utils.sorting import sort_by_value_then_id
 from easyhire.utils.validation import is_positive_int, require_allowed_value
 
 _UPLOAD_DIR = Path("data/uploads")
@@ -39,6 +36,36 @@ _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
 _UNKNOWN_LABEL = "Unbekannt"
 _UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
+
+
+def _sort_by_match_score_then_submitted_at(
+    rows,
+    *,
+    match_score_order: str,
+    submitted_at_order: str,
+):
+    with_score = [row for row in rows if row.match_score is not None]
+    without_score = [row for row in rows if row.match_score is None]
+
+    sorted_with_score = sorted(with_score, key=lambda row: row.id)
+    sorted_with_score = sorted(
+        sorted_with_score,
+        key=lambda row: row.submitted_at,
+        reverse=submitted_at_order == "desc",
+    )
+    sorted_with_score = sorted(
+        sorted_with_score,
+        key=lambda row: row.match_score,
+        reverse=match_score_order == "desc",
+    )
+
+    sorted_without_score = sorted(without_score, key=lambda row: row.id)
+    sorted_without_score = sorted(
+        sorted_without_score,
+        key=lambda row: row.submitted_at,
+        reverse=submitted_at_order == "desc",
+    )
+    return [*sorted_with_score, *sorted_without_score]
 
 
 class ApplicationService:
@@ -131,11 +158,10 @@ class ApplicationService:
         reverse = order == "desc"
 
         if sort_by == "match_score":
-            sorted_rows = sort_by_optional_value_then_id(
+            sorted_rows = _sort_by_match_score_then_submitted_at(
                 rows,
-                value=lambda row: row.match_score,
-                item_id=lambda row: row.id,
-                reverse=reverse,
+                match_score_order=order,
+                submitted_at_order="asc",
             )
         else:
             sorted_rows = sort_by_value_then_id(
@@ -153,9 +179,11 @@ class ApplicationService:
         job_posting_id: int | None = None,
         sort_by: str = "match_score",
         order: str = "desc",
+        submitted_at_order: str = "asc",
     ) -> list[ApplicationDashboardRow]:
         self._validate_sort_by(sort_by)
         self._validate_order(order)
+        self._validate_order(submitted_at_order)
 
         rows = [
             self._to_dashboard_row(record)
@@ -167,11 +195,10 @@ class ApplicationService:
         reverse = order == "desc"
 
         if sort_by == "match_score":
-            return sort_by_optional_value_then_id(
+            return _sort_by_match_score_then_submitted_at(
                 rows,
-                value=lambda row: row.match_score,
-                item_id=lambda row: row.id,
-                reverse=reverse,
+                match_score_order=order,
+                submitted_at_order=submitted_at_order,
             )
 
         return sort_by_value_then_id(

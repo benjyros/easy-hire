@@ -92,7 +92,7 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 | `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
 | `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
-| `list_dashboard_rows(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
+| `list_dashboard_rows(session, job_posting_id, sort_by, order, submitted_at_order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
 | `get_dashboard_detail_row(session, id)` | `Session`, `int` | `ApplicationDashboardDetailRow` | Return one HR dashboard detail row including candidate-provided additional information |
 | `get_resume_file(session, id)` | `Session`, `int` | `ApplicationResumeFile` | Return server-side PDF metadata for the protected HR resume preview route |
 | `get_dashboard_stats(session)` | `Session` | `ApplicationDashboardStats` | Return aggregate application counts for dashboard stat cards |
@@ -116,6 +116,7 @@ def list_dashboard_rows(
     job_posting_id: int | None = None,
     sort_by: str = "match_score",
     order: str = "desc",
+    submitted_at_order: str = "asc",
 ) -> list[ApplicationDashboardRow]: ...
 def get_dashboard_detail_row(self, session: Session, id: int) -> ApplicationDashboardDetailRow: ...
 def get_resume_file(self, session: Session, id: int) -> ApplicationResumeFile: ...
@@ -137,13 +138,14 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 
 `ApplicationDashboardStats` contains aggregate application counts such as total applications, shortlisted applications, and applications in review. The dashboard uses these counts instead of loading full table rows only to calculate stat cards.
 
-### `list()` parameters
+### `list()` and `list_dashboard_rows()` parameters
 
 | Param | Type | Default | Description |
 |---|---|---|---|
 | `job_posting_id` | `int \| None` | `None` | Filter by job posting |
 | `sort_by` | `str` | `"match_score"` | Field to sort by (`match_score`, `submitted_at`) |
 | `order` | `str` | `"desc"` | Sort direction (`asc` or `desc`) |
+| `submitted_at_order` | `str` | `"asc"` | Dashboard-only tie-break direction by submission date when `sort_by` is `match_score` |
 
 Each method takes a `Session` as the first argument; NiceGUI pages obtain it from `easyhire.db.session.get_session()` so the caller controls the session lifetime, while the injected `ApplicationRepository` owns commit and refresh. The service also holds an injected `JobPostingService` for cross-service lookups. Resume PDFs are written to `data/uploads/<uuid>.pdf` by the service; only the storage path and extracted text live in the database.
 
