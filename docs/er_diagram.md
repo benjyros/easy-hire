@@ -112,6 +112,8 @@ This document captures the planned target domain model for EasyHire.
 - `applications.resume_storage_path` should be unique if stored as a reusable relative path.
 - `salary_min` and `salary_max` should be non-negative, and `salary_max` should not be lower than `salary_min`.
 
+Because Alembic migrations are intentionally out of scope for this course project, local SQLite files should be deleted and recreated when new schema constraints or indexes are introduced.
+
 ## Recommended indexes
 
 - Index every foreign key.

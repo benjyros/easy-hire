@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Column, Index, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from easyhire.db.models.timestamps import utc_now
@@ -21,6 +21,9 @@ APPLICATION_STATUSES = frozenset(
         APPLICATION_STATUS_HIRED,
     }
 )
+_APPLICATION_STATUSES_SQL = ", ".join(
+    f"'{status}'" for status in sorted(APPLICATION_STATUSES)
+)
 
 
 class Application(SQLModel, table=True):
@@ -33,11 +36,38 @@ class Application(SQLModel, table=True):
             "job_posting_id",
             name="uq_applications_candidate_job_posting",
         ),
+        CheckConstraint(
+            "match_score IS NULL OR (match_score >= 0 AND match_score <= 100)",
+            name="ck_applications_match_score",
+        ),
+        CheckConstraint(
+            f"status IN ({_APPLICATION_STATUSES_SQL})",
+            name="ck_applications_status",
+        ),
+        Index("ix_applications_job_posting_status", "job_posting_id", "status"),
+        Index(
+            "ix_applications_job_posting_match_score",
+            "job_posting_id",
+            "match_score",
+        ),
+        Index(
+            "ix_applications_candidate_submitted_at",
+            "candidate_id",
+            "submitted_at",
+        ),
     )
 
     id: int | None = Field(default=None, primary_key=True)
-    candidate_id: int = Field(foreign_key="candidates.id", index=True)
-    job_posting_id: int = Field(foreign_key="job_postings.id", index=True)
+    candidate_id: int = Field(
+        foreign_key="candidates.id",
+        ondelete="RESTRICT",
+        index=True,
+    )
+    job_posting_id: int = Field(
+        foreign_key="job_postings.id",
+        ondelete="RESTRICT",
+        index=True,
+    )
     resume_original_filename: str = Field(max_length=255)
     resume_storage_path: str = Field(max_length=500, unique=True)
     resume_mime_type: str = Field(default="application/pdf", max_length=120)

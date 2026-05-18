@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from sqlalchemy import CheckConstraint
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlmodel import Field, SQLModel
 
@@ -10,6 +11,7 @@ ROLE_CANDIDATE = "candidate"
 ROLE_HR_MANAGER = "hr_manager"
 USER_ROLES = frozenset({ROLE_CANDIDATE, ROLE_HR_MANAGER})
 EMAIL_MAX_LENGTH = 255
+_USER_ROLES_SQL = ", ".join(f"'{role}'" for role in sorted(USER_ROLES))
 
 _EMAIL_ADAPTER = TypeAdapter(EmailStr)
 
@@ -34,6 +36,12 @@ class UserAccount(SQLModel, table=True):
     """Login account for candidates and HR managers."""
 
     __tablename__ = "user_accounts"
+    __table_args__ = (
+        CheckConstraint(
+            f"role IN ({_USER_ROLES_SQL})",
+            name="ck_user_accounts_role",
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(max_length=EMAIL_MAX_LENGTH, unique=True, index=True)
