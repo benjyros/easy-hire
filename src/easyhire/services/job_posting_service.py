@@ -5,16 +5,13 @@ from decimal import Decimal
 from sqlmodel import Session
 
 from easyhire.db.models.job_posting import (
-    EMPLOYMENT_CONTRACT,
-    EMPLOYMENT_FULL_TIME,
-    EMPLOYMENT_PART_TIME,
-    JOB_LOCATION_HYBRID,
-    JOB_LOCATION_ON_SITE,
-    JOB_LOCATION_REMOTE,
-    JOB_STATUS_ARCHIVED,
+    EMPLOYMENT_TYPES,
+    JOB_CLOSE_OR_ARCHIVE_STATUSES,
+    JOB_LOCATION_TYPES,
     JOB_STATUS_CLOSED,
-    JOB_STATUS_DRAFT,
+    JOB_STATUS_ARCHIVED,
     JOB_STATUS_PUBLISHED,
+    JOB_STATUSES,
 )
 from easyhire.db.models.timestamps import utc_now
 from easyhire.db.repositories import JobPostingRepository
@@ -24,24 +21,7 @@ from easyhire.services.schemas.job_posting import (
     JobPostingRead,
     JobPostingUpdate,
 )
-
-_ALLOWED_STATUSES = {
-    JOB_STATUS_DRAFT,
-    JOB_STATUS_PUBLISHED,
-    JOB_STATUS_CLOSED,
-    JOB_STATUS_ARCHIVED,
-}
-_ALLOWED_LOCATION_TYPES = {
-    JOB_LOCATION_REMOTE,
-    JOB_LOCATION_HYBRID,
-    JOB_LOCATION_ON_SITE,
-}
-_ALLOWED_EMPLOYMENT_TYPES = {
-    EMPLOYMENT_FULL_TIME,
-    EMPLOYMENT_PART_TIME,
-    EMPLOYMENT_CONTRACT,
-}
-_CLOSE_OR_ARCHIVE_STATUSES = {JOB_STATUS_CLOSED, JOB_STATUS_ARCHIVED}
+from easyhire.utils.validation import require_allowed_value
 
 
 class JobPostingService:
@@ -146,7 +126,7 @@ class JobPostingService:
         job_posting_id: int,
         status: str,
     ) -> JobPostingRead:
-        if status not in _CLOSE_OR_ARCHIVE_STATUSES:
+        if status not in JOB_CLOSE_OR_ARCHIVE_STATUSES:
             raise ValidationError(
                 f"status must be '{JOB_STATUS_CLOSED}' or '{JOB_STATUS_ARCHIVED}'"
             )
@@ -162,21 +142,30 @@ class JobPostingService:
 
     @staticmethod
     def _validate_status(status: str) -> None:
-        if status not in _ALLOWED_STATUSES:
-            allowed = ", ".join(sorted(_ALLOWED_STATUSES))
-            raise ValidationError(f"status must be one of: {allowed}")
+        require_allowed_value(
+            status,
+            JOB_STATUSES,
+            "status",
+            error_type=ValidationError,
+        )
 
     @staticmethod
     def _validate_location_type(location_type: str) -> None:
-        if location_type not in _ALLOWED_LOCATION_TYPES:
-            allowed = ", ".join(sorted(_ALLOWED_LOCATION_TYPES))
-            raise ValidationError(f"location_type must be one of: {allowed}")
+        require_allowed_value(
+            location_type,
+            JOB_LOCATION_TYPES,
+            "location_type",
+            error_type=ValidationError,
+        )
 
     @staticmethod
     def _validate_employment_type(employment_type: str) -> None:
-        if employment_type not in _ALLOWED_EMPLOYMENT_TYPES:
-            allowed = ", ".join(sorted(_ALLOWED_EMPLOYMENT_TYPES))
-            raise ValidationError(f"employment_type must be one of: {allowed}")
+        require_allowed_value(
+            employment_type,
+            EMPLOYMENT_TYPES,
+            "employment_type",
+            error_type=ValidationError,
+        )
 
     @staticmethod
     def _validate_salary_range(

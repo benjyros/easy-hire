@@ -6,9 +6,7 @@ from pathlib import Path
 from sqlmodel import Session
 
 from easyhire.db.models.application import (
-    APPLICATION_STATUS_HIRED,
-    APPLICATION_STATUS_INTERVIEW,
-    APPLICATION_STATUS_REJECTED,
+    APPLICATION_STATUSES,
     APPLICATION_STATUS_REVIEWED,
     APPLICATION_STATUS_SHORTLISTED,
     APPLICATION_STATUS_SUBMITTED,
@@ -29,19 +27,13 @@ from easyhire.services.schemas.application import (
     ApplicationStatusUpdate,
     ResumeUpload,
 )
+from easyhire.utils.sorting import (
+    sort_by_optional_value_then_id,
+    sort_by_value_then_id,
+)
+from easyhire.utils.validation import is_positive_int, require_allowed_value
 
 _UPLOAD_DIR = Path("data/uploads")
-
-_VALID_STATUSES = frozenset(
-    {
-        APPLICATION_STATUS_SUBMITTED,
-        APPLICATION_STATUS_REVIEWED,
-        APPLICATION_STATUS_SHORTLISTED,
-        APPLICATION_STATUS_INTERVIEW,
-        APPLICATION_STATUS_REJECTED,
-        APPLICATION_STATUS_HIRED,
-    }
-)
 
 _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
@@ -73,11 +65,7 @@ class ApplicationService:
         *,
         candidate_id: int,
     ) -> ApplicationRead:
-        if (
-            not isinstance(candidate_id, int)
-            or isinstance(candidate_id, bool)
-            or candidate_id <= 0
-        ):
+        if not is_positive_int(candidate_id):
             raise ValidationError("candidate_id must be a positive integer")
         if resume_upload.content_type != "application/pdf":
             raise ValidationError("resume content_type must be 'application/pdf'")
@@ -143,17 +131,19 @@ class ApplicationService:
         reverse = order == "desc"
 
         if sort_by == "match_score":
-            with_score = [a for a in rows if a.match_score is not None]
-            without_score = [a for a in rows if a.match_score is None]
-            by_id = sorted(with_score, key=lambda a: a.id)
-            with_score_sorted = sorted(
-                by_id, key=lambda a: a.match_score, reverse=reverse
+            sorted_rows = sort_by_optional_value_then_id(
+                rows,
+                value=lambda row: row.match_score,
+                item_id=lambda row: row.id,
+                reverse=reverse,
             )
-            without_score_sorted = sorted(without_score, key=lambda a: a.id)
-            sorted_rows = [*with_score_sorted, *without_score_sorted]
         else:
-            by_id = sorted(rows, key=lambda a: a.id)
-            sorted_rows = sorted(by_id, key=lambda a: a.submitted_at, reverse=reverse)
+            sorted_rows = sort_by_value_then_id(
+                rows,
+                value=lambda row: row.submitted_at,
+                item_id=lambda row: row.id,
+                reverse=reverse,
+            )
 
         return [self._to_read(a) for a in sorted_rows]
 
@@ -177,19 +167,19 @@ class ApplicationService:
         reverse = order == "desc"
 
         if sort_by == "match_score":
-            with_score = [row for row in rows if row.match_score is not None]
-            without_score = [row for row in rows if row.match_score is None]
-            by_id = sorted(with_score, key=lambda row: row.id)
-            with_score_sorted = sorted(
-                by_id,
-                key=lambda row: row.match_score,
+            return sort_by_optional_value_then_id(
+                rows,
+                value=lambda row: row.match_score,
+                item_id=lambda row: row.id,
                 reverse=reverse,
             )
-            without_score_sorted = sorted(without_score, key=lambda row: row.id)
-            return [*with_score_sorted, *without_score_sorted]
 
-        by_id = sorted(rows, key=lambda row: row.id)
-        return sorted(by_id, key=lambda row: row.submitted_at, reverse=reverse)
+        return sort_by_value_then_id(
+            rows,
+            value=lambda row: row.submitted_at,
+            item_id=lambda row: row.id,
+            reverse=reverse,
+        )
 
     def get_dashboard_detail_row(
         self,
@@ -288,9 +278,12 @@ class ApplicationService:
 
     @staticmethod
     def _validate_status(status: str) -> None:
-        if status not in _VALID_STATUSES:
-            allowed = ", ".join(sorted(_VALID_STATUSES))
-            raise ValidationError(f"status must be one of: {allowed}")
+        require_allowed_value(
+            status,
+            APPLICATION_STATUSES,
+            "status",
+            error_type=ValidationError,
+        )
 
     @staticmethod
     def _validate_sort_by(sort_by: str) -> None:

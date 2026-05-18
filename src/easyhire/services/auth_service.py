@@ -4,8 +4,13 @@ from sqlmodel import Session
 
 from easyhire.core import session_state
 from easyhire.core.security import hash_password, verify_password
-from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
+from easyhire.db.models.user_account import (
+    ROLE_CANDIDATE,
+    ROLE_HR_MANAGER,
+    USER_ROLES,
+)
 from easyhire.db.repositories import CandidateRepository, UserAccountRepository
+from easyhire.utils.parsing import normalize_text
 
 
 @dataclass(frozen=True)
@@ -116,7 +121,7 @@ class AuthService:
 
     @staticmethod
     def _normalize_email(email: str) -> str:
-        normalized_email = email.strip().lower()
+        normalized_email = normalize_text(email).lower()
         if not normalized_email:
             raise ValueError("email must not be empty")
         return normalized_email
@@ -128,14 +133,14 @@ class AuthService:
 
     @staticmethod
     def _validate_role(role: str) -> str:
-        normalized_role = role.strip().lower()
-        if normalized_role not in {ROLE_CANDIDATE, ROLE_HR_MANAGER}:
+        normalized_role = normalize_text(role).lower()
+        if normalized_role not in USER_ROLES:
             raise ValueError("role must be 'candidate' or 'hr_manager'")
         return normalized_role
 
     @staticmethod
     def _validate_candidate_name(full_name: str | None) -> str:
-        candidate_name = (full_name or "").strip()
+        candidate_name = normalize_text(full_name)
         if not candidate_name:
             raise ValueError("full_name is required for candidate registration")
         return candidate_name

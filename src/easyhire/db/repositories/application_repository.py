@@ -6,23 +6,10 @@ from sqlmodel import Session, select
 
 from easyhire.db.models import Application, Candidate, JobPosting, UserAccount
 from easyhire.db.models.application import (
-    APPLICATION_STATUS_HIRED,
-    APPLICATION_STATUS_INTERVIEW,
-    APPLICATION_STATUS_REJECTED,
-    APPLICATION_STATUS_REVIEWED,
-    APPLICATION_STATUS_SHORTLISTED,
+    APPLICATION_STATUSES,
     APPLICATION_STATUS_SUBMITTED,
 )
 from easyhire.db.models.timestamps import utc_now
-
-_VALID_APPLICATION_STATUSES = {
-    APPLICATION_STATUS_SUBMITTED,
-    APPLICATION_STATUS_REVIEWED,
-    APPLICATION_STATUS_SHORTLISTED,
-    APPLICATION_STATUS_INTERVIEW,
-    APPLICATION_STATUS_REJECTED,
-    APPLICATION_STATUS_HIRED,
-}
 
 
 class ApplicationDashboardRecord(NamedTuple):
@@ -85,7 +72,7 @@ class ApplicationRepository:
     ) -> Application:
         if match_score is not None and not 0 <= match_score <= 100:
             raise ValueError("match_score must be between 0 and 100")
-        if status not in _VALID_APPLICATION_STATUSES:
+        if status not in APPLICATION_STATUSES:
             raise ValueError(f"Unsupported application status: {status}")
 
         application = Application(
@@ -239,7 +226,7 @@ class ApplicationRepository:
         application_id: int,
         status: str,
     ) -> Application | None:
-        if status not in _VALID_APPLICATION_STATUSES:
+        if status not in APPLICATION_STATUSES:
             raise ValueError(f"Unsupported application status: {status}")
 
         application = self.get_by_id(session, application_id)

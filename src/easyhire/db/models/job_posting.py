@@ -18,6 +18,34 @@ JOB_STATUS_DRAFT = "draft"
 JOB_STATUS_PUBLISHED = "published"
 JOB_STATUS_CLOSED = "closed"
 JOB_STATUS_ARCHIVED = "archived"
+JOB_LOCATION_TYPES = frozenset(
+    {
+        JOB_LOCATION_REMOTE,
+        JOB_LOCATION_HYBRID,
+        JOB_LOCATION_ON_SITE,
+    }
+)
+EMPLOYMENT_TYPES = frozenset(
+    {
+        EMPLOYMENT_FULL_TIME,
+        EMPLOYMENT_PART_TIME,
+        EMPLOYMENT_CONTRACT,
+    }
+)
+JOB_STATUSES = frozenset(
+    {
+        JOB_STATUS_DRAFT,
+        JOB_STATUS_PUBLISHED,
+        JOB_STATUS_CLOSED,
+        JOB_STATUS_ARCHIVED,
+    }
+)
+JOB_CLOSE_OR_ARCHIVE_STATUSES = frozenset(
+    {
+        JOB_STATUS_CLOSED,
+        JOB_STATUS_ARCHIVED,
+    }
+)
 
 
 class JobPosting(SQLModel, table=True):

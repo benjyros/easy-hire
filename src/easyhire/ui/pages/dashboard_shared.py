@@ -22,6 +22,7 @@ from easyhire.db.models.job_posting import (
     JOB_STATUS_DRAFT,
     JOB_STATUS_PUBLISHED,
 )
+from easyhire.utils.parsing import parse_positive_int as valid_positive_int
 
 DEFAULT_DASHBOARD_VIEW = "jobs"
 VALID_SORT_ORDERS = {"asc", "desc"}
@@ -54,28 +55,6 @@ LOCATION_TYPE_LABELS = {
     JOB_LOCATION_HYBRID: "Hybrid",
     JOB_LOCATION_ON_SITE: "Vor Ort",
 }
-
-
-def valid_positive_int(value: object | None) -> int | None:
-    if value is None or isinstance(value, bool):
-        return None
-
-    if isinstance(value, int):
-        parsed = value
-    elif isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        try:
-            parsed = int(text)
-        except ValueError:
-            return None
-    else:
-        return None
-
-    if parsed <= 0:
-        return None
-    return parsed
 
 
 def dashboard_path(

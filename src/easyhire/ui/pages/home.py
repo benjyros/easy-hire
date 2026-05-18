@@ -1,7 +1,6 @@
 import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from nicegui import events, ui
 
@@ -30,6 +29,12 @@ from easyhire.ui.pages.dashboard_shared import (
     LOCATION_TYPE_LABELS as _LOCATION_TYPE_LABELS,
 )
 from easyhire.ui.theme import apply_theme
+from easyhire.utils.formatting import (
+    format_date,
+    format_file_size_mb,
+    format_salary,
+)
+from easyhire.utils.parsing import parse_positive_int as _valid_positive_int
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
@@ -734,10 +739,7 @@ def _submit_application(
 
 
 def _valid_posting_id(posting: JobPostingRead) -> int | None:
-    posting_id = posting.id
-    if not isinstance(posting_id, int) or isinstance(posting_id, bool) or posting_id <= 0:
-        return None
-    return posting_id
+    return _valid_positive_int(posting.id)
 
 
 def _application_validation_message(error: ValidationError) -> str:
@@ -796,12 +798,8 @@ def _current_candidate_id_for_application(
         notify("Nur Bewerberkonten können Bewerbungen einreichen.", kind="warning")
         return None
 
-    candidate_id = get_candidate_id()
-    if (
-        not isinstance(candidate_id, int)
-        or isinstance(candidate_id, bool)
-        or candidate_id <= 0
-    ):
+    candidate_id = _valid_positive_int(get_candidate_id())
+    if candidate_id is None:
         notify(
             "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an.",
             kind="warning",
@@ -815,15 +813,7 @@ def _current_candidate_id_from_session() -> int | None:
     if not is_authenticated() or get_role() != ROLE_CANDIDATE:
         return None
 
-    candidate_id = get_candidate_id()
-    if (
-        not isinstance(candidate_id, int)
-        or isinstance(candidate_id, bool)
-        or candidate_id <= 0
-    ):
-        return None
-
-    return candidate_id
+    return _valid_positive_int(get_candidate_id())
 
 
 def _find_posting(
@@ -837,28 +827,6 @@ def _find_posting(
         if posting.id == posting_id:
             return posting
     return None
-
-
-def _valid_positive_int(value: object | None) -> int | None:
-    if value is None or isinstance(value, bool):
-        return None
-
-    if isinstance(value, int):
-        parsed = value
-    elif isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        try:
-            parsed = int(text)
-        except ValueError:
-            return None
-    else:
-        return None
-
-    if parsed <= 0:
-        return None
-    return parsed
 
 
 def _matches_filters(
@@ -932,35 +900,15 @@ def _format_employment_type(posting: JobPostingRead) -> str:
 
 
 def _format_salary(posting: JobPostingRead) -> str | None:
-    currency = posting.currency or "CHF"
-    salary_min = _format_money(posting.salary_min)
-    salary_max = _format_money(posting.salary_max)
-
-    if salary_min and salary_max:
-        return f"{currency} {salary_min} - {salary_max}"
-    if salary_min:
-        return f"Ab {currency} {salary_min}"
-    if salary_max:
-        return f"Bis {currency} {salary_max}"
-    return None
-
-
-def _format_money(value: Decimal | None) -> str | None:
-    if value is None:
-        return None
-    return f"{int(value):,}".replace(",", "'")
+    return format_salary(posting.salary_min, posting.salary_max, posting.currency)
 
 
 def _format_file_size(size_bytes: int) -> str:
-    if size_bytes % (1024 * 1024) == 0:
-        return f"{size_bytes // (1024 * 1024)} MB"
-    return f"{size_bytes / (1024 * 1024):.1f} MB"
+    return format_file_size_mb(size_bytes)
 
 
 def _format_posted_date(published_at: datetime | None) -> str:
-    if published_at is None:
-        return "Nicht veröffentlicht"
-    return published_at.strftime("%Y-%m-%d")
+    return format_date(published_at, missing="Nicht veröffentlicht")
 
 
 def _format_posted(published_at: datetime | None) -> str:

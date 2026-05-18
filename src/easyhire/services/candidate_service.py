@@ -5,6 +5,7 @@ from easyhire.db.models.candidate import Candidate
 from easyhire.db.models.user_account import ROLE_CANDIDATE, UserAccount
 from easyhire.db.repositories.candidate_repository import CandidateRepository
 from easyhire.db.session import get_session
+from easyhire.utils.parsing import normalize_text
 
 
 class CandidateService:
@@ -25,7 +26,7 @@ class CandidateService:
             return self._repository.get_all(session)
 
     def add_candidate(self, full_name: str, *, user_account_id: int | None = None) -> Candidate:
-        cleaned = full_name.strip()
+        cleaned = normalize_text(full_name)
         if not cleaned:
             raise ValueError("full_name must not be empty")
         with get_session() as session:
