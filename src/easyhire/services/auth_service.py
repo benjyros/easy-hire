@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 from sqlmodel import Session
 
@@ -11,6 +12,9 @@ from easyhire.db.models.user_account import (
 )
 from easyhire.db.repositories import CandidateRepository, UserAccountRepository
 from easyhire.utils.parsing import normalize_text
+
+_PHONE_ALLOWED_CHARS = set("+0123456789 ()-./")
+_LINKEDIN_HOST = "linkedin.com"
 
 
 @dataclass(frozen=True)
@@ -41,16 +45,20 @@ class AuthService:
         password: str,
         role: str,
         full_name: str | None = None,
+        phone: str | None = None,
+        linkedin_url: str | None = None,
     ) -> AuthenticatedUser:
         """Create an account and store the new authenticated user in session."""
         normalized_email = self._normalize_email(email)
         normalized_role = self._validate_role(role)
         self._validate_password(password)
-        candidate_name = (
-            self._validate_candidate_name(full_name)
-            if normalized_role == ROLE_CANDIDATE
-            else None
-        )
+        candidate_name = None
+        candidate_phone = None
+        candidate_linkedin_url: str | None = None
+        if normalized_role == ROLE_CANDIDATE:
+            candidate_name = self._validate_candidate_name(full_name)
+            candidate_phone = self._validate_candidate_phone(phone)
+            candidate_linkedin_url = self._validate_candidate_linkedin_url(linkedin_url)
 
         if self._user_accounts.get_by_email(session, normalized_email) is not None:
             raise ValueError("An account with this email already exists")
@@ -68,6 +76,8 @@ class AuthService:
                 session,
                 user_account_id=self._require_id(account.id),
                 full_name=candidate_name,
+                phone=candidate_phone,
+                linkedin_url=candidate_linkedin_url,
             )
             candidate_id = self._require_id(candidate.id)
 
@@ -144,6 +154,44 @@ class AuthService:
         if not candidate_name:
             raise ValueError("full_name is required for candidate registration")
         return candidate_name
+
+    @staticmethod
+    def _validate_candidate_phone(phone: str | None) -> str:
+        candidate_phone = normalize_text(phone)
+        if not candidate_phone:
+            raise ValueError("phone is required for candidate registration")
+        if len(candidate_phone) > 40:
+            raise ValueError("phone must be 40 characters or fewer")
+        if any(char not in _PHONE_ALLOWED_CHARS for char in candidate_phone):
+            raise ValueError("phone must contain only phone number characters")
+        digit_count = sum(char in "0123456789" for char in candidate_phone)
+        if digit_count < 7:
+            raise ValueError("phone must include at least 7 digits")
+        return candidate_phone
+
+    @staticmethod
+    def _validate_candidate_linkedin_url(linkedin_url: str | None) -> str | None:
+        candidate_linkedin_url = normalize_text(linkedin_url)
+        if not candidate_linkedin_url:
+            return None
+        if "://" not in candidate_linkedin_url:
+            candidate_linkedin_url = f"https://{candidate_linkedin_url}"
+        if len(candidate_linkedin_url) > 255:
+            raise ValueError("linkedin_url must be 255 characters or fewer")
+
+        parsed_url = urlparse(candidate_linkedin_url)
+        hostname = (parsed_url.hostname or "").lower()
+        is_linkedin_host = hostname == _LINKEDIN_HOST or hostname.endswith(
+            f".{_LINKEDIN_HOST}",
+        )
+        has_profile_path = bool(parsed_url.path.strip("/"))
+        if (
+            parsed_url.scheme not in {"http", "https"}
+            or not is_linkedin_host
+            or not has_profile_path
+        ):
+            raise ValueError("linkedin_url must be a valid LinkedIn profile URL")
+        return candidate_linkedin_url
 
     @staticmethod
     def _require_id(id: int | None) -> int:

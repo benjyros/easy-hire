@@ -21,7 +21,7 @@ from easyhire.services import (
     NotFoundError,
     ValidationError,
 )
-from easyhire.ui.components import action_button, notify
+from easyhire.ui.components import action_button, flash, notify
 from easyhire.ui.pages.dashboard_shared import (
     EMPLOYMENT_TYPE_LABELS,
     JOB_STATUS_LABELS,
@@ -143,8 +143,10 @@ def render_job_editor_page(posting: JobPostingRead | None) -> None:
             if is_edit
             else "Stellenanzeige erstellt."
         )
-        notify(message, kind="positive")
-        ui.navigate.to(job_edit_path(saved.id))
+        flash(message, kind="positive")
+        ui.navigate.to(
+            _job_save_redirect_path(is_edit=is_edit, job_posting_id=saved.id)
+        )
 
     with ui.column().classes("eh-job-editor-page"):
         _render_job_editor_header(
@@ -487,6 +489,12 @@ def _persist_job_posting(
         _logger.exception("Failed to save job posting")
         notify("Die Stellenanzeige konnte nicht gespeichert werden.", kind="negative")
         return None
+
+
+def _job_save_redirect_path(*, is_edit: bool, job_posting_id: int) -> str:
+    if is_edit:
+        return dashboard_path()
+    return job_edit_path(job_posting_id)
 
 
 def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:

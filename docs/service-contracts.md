@@ -18,7 +18,7 @@ For NiceGUI session handling, `app.storage.user` is a good fit for this project 
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `register(...)` | `email`, `password`, `role`, optional `full_name` | `AuthenticatedUser` | Create account, optionally create candidate profile, store session facts |
+| `register(...)` | `email`, `password`, `role`, optional candidate profile fields | `AuthenticatedUser` | Create account, optionally create candidate profile, store session facts |
 | `login(...)` | `email`, `password` | `AuthenticatedUser` | Verify credentials and store session facts |
 | `logout()` | — | `None` | Clear current session facts |
 
@@ -33,6 +33,8 @@ def register(
     password: str,
     role: str,
     full_name: str | None = None,
+    phone: str | None = None,
+    linkedin_url: str | None = None,
 ) -> AuthenticatedUser: ...
 
 def login(self, session: Session, *, email: str, password: str) -> AuthenticatedUser: ...
@@ -42,7 +44,8 @@ def logout(self) -> None: ...
 ### Notes
 
 - Supported roles are `candidate` and `hr_manager`.
-- Candidate registration also creates the required linked `Candidate` profile with `full_name`.
+- Candidate registration also creates the required linked `Candidate` profile with `full_name`, `phone`, and `linkedin_url`.
+- `phone` and `linkedin_url` are required for candidate registration, but HR/Firma registration ignores candidate profile fields.
 - HR/Firma registration creates an HR account only; company profiles and subscriptions are future extensions.
 - Passwords are stored only as hashes from `easyhire.core.security.hash_password()`.
 - Successful registration and login store only `user_account_id`, `role`, and optional `candidate_id` in `app.storage.user`.

@@ -751,7 +751,11 @@ def _render_candidate_information_card(row: ApplicationDashboardDetailRow) -> No
             if row.candidate_phone:
                 _render_contact_item("Telefon", row.candidate_phone)
             if row.candidate_linkedin_url:
-                _render_contact_item("LinkedIn", row.candidate_linkedin_url)
+                _render_contact_item(
+                    "LinkedIn",
+                    row.candidate_linkedin_url,
+                    link_url=_external_link_target(row.candidate_linkedin_url),
+                )
 
 
 def _render_current_status_card(row: ApplicationDashboardDetailRow) -> None:
@@ -794,10 +798,24 @@ def _render_applicant_card_header(title: str, subtitle: str | None = None) -> No
                 ui.label(subtitle).classes("eh-applicant-subtitle")
 
 
-def _render_contact_item(label: str, value: str) -> None:
+def _render_contact_item(
+    label: str,
+    value: str,
+    *,
+    link_url: str | None = None,
+) -> None:
     with ui.column().classes("eh-applicant-contact-item"):
         ui.label(label).classes("eh-applicant-muted-label")
-        ui.label(value).classes("eh-applicant-contact-value")
+        if link_url:
+            ui.link(value, link_url, new_tab=True).props(
+                'rel="noopener noreferrer"'
+            ).classes("eh-applicant-contact-value eh-applicant-contact-link")
+        else:
+            ui.label(value).classes("eh-applicant-contact-value")
+
+
+def _external_link_target(url: str) -> str:
+    return url if "://" in url else f"https://{url}"
 
 
 def _render_progress_bar(score: int | None) -> None:

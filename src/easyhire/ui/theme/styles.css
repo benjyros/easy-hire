@@ -1180,6 +1180,15 @@ pre {
   line-height: 1.45;
 }
 
+.eh-applicant-contact-link {
+  color: var(--eh-primary);
+  text-decoration: none;
+}
+
+.eh-applicant-contact-link:hover {
+  text-decoration: underline;
+}
+
 .eh-applicant-status-select {
   width: 100%;
 }

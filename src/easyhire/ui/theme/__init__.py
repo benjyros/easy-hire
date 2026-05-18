@@ -123,5 +123,8 @@ def apply_theme() -> None:
     ui.colors(**_QUASAR_COLOR_TOKENS)
     _configure_component_defaults()
 
+    from easyhire.ui.components.notifications import consume_flash
+    consume_flash()
+
 
 __all__ = ["apply_theme"]
