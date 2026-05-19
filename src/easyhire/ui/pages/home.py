@@ -17,7 +17,7 @@ from easyhire.services import (
     ResumeUpload,
     ValidationError,
 )
-from easyhire.ui.components import action_button, easyhire_brand, notify
+from easyhire.ui.components import action_button, easyhire_brand, flash, notify
 from easyhire.ui.pages.auth import (
     auth_login_path,
     auth_register_path,
@@ -673,11 +673,12 @@ def _render_application_form(posting: JobPostingRead, *, embedded: bool = False)
             upload.disable()
         additional_info_input.disable()
         update_submit_button()
-        notify(
+        flash(
             "Bewerbung abgeschickt.",
             kind="positive",
             caption=f"Bewerbung #{application.id} wurde gespeichert.",
         )
+        ui.navigate.to(_application_success_redirect_path())
 
     form_classes = "eh-application-panel" if embedded else "eh-application-card"
     with ui.column().classes(form_classes):
@@ -736,6 +737,10 @@ def _submit_application(
             resume_upload,
             candidate_id=candidate_id,
         )
+
+
+def _application_success_redirect_path() -> str:
+    return "/"
 
 
 def _valid_posting_id(posting: JobPostingRead) -> int | None:

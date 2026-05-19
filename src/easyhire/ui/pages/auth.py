@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote
 
 from fastapi.responses import RedirectResponse
@@ -32,10 +33,26 @@ _AUTH_ERROR_MESSAGES = {
     "full_name is required for candidate registration": (
         "Vollständiger Name ist für Bewerber erforderlich."
     ),
+    "phone is required for candidate registration": (
+        "Mobilnummer ist für Bewerber erforderlich."
+    ),
+    "phone must be 40 characters or fewer": "Mobilnummer ist zu lang.",
+    "phone must contain only phone number characters": (
+        "Mobilnummer darf nur Zahlen und Telefonnummer-Zeichen enthalten."
+    ),
+    "phone must include at least 7 digits": "Mobilnummer ist zu kurz.",
+    "linkedin_url must be 255 characters or fewer": "LinkedIn-Profil-Link ist zu lang.",
+    "linkedin_url must be a valid LinkedIn profile URL": (
+        "Bitte gib einen gültigen LinkedIn-Profil-Link ein."
+    ),
     "Expected a persisted database record": (
         "Das Konto konnte nicht vollständig gespeichert werden. Bitte versuche es erneut."
     ),
 }
+
+_EMAIL_PATTERN = re.compile(r"^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$", re.IGNORECASE)
+_EMAIL_EMPTY_MESSAGE = "E-Mail darf nicht leer sein."
+_EMAIL_INVALID_MESSAGE = "Bitte gib eine gültige E-Mail-Adresse ein."
 
 
 def register_auth_pages() -> None:
@@ -61,6 +78,9 @@ def register_auth_pages() -> None:
             assert email_input is not None
             assert password_input is not None
 
+            if not _validate_auth_inputs(email_input):
+                return
+
             try:
                 with get_session() as session:
                     authenticated_user = _auth_service.login(
@@ -82,7 +102,12 @@ def register_auth_pages() -> None:
                 _render_auth_brand()
 
                 with ui.column().classes("eh-auth-form"):
-                    email_input = _auth_text_input("E-Mail", "email@beispiel.ch")
+                    email_input = _auth_text_input(
+                        "E-Mail",
+                        "email@beispiel.ch",
+                        input_type="email",
+                        validation=_email_validation_message,
+                    )
                     password_input = _auth_text_input(
                         "Passwort",
                         "********",
@@ -116,23 +141,43 @@ def register_auth_pages() -> None:
         role_toggle = None
         full_name_field = None
         full_name_input = None
+        phone_field = None
+        phone_input = None
+        linkedin_field = None
+        linkedin_input = None
 
         def sync_candidate_fields() -> None:
             assert role_toggle is not None
             assert full_name_field is not None
             assert full_name_input is not None
-            full_name_field.visible = role_toggle.value == ROLE_CANDIDATE
+            assert phone_field is not None
+            assert phone_input is not None
+            assert linkedin_field is not None
+            assert linkedin_input is not None
+            is_candidate = role_toggle.value == ROLE_CANDIDATE
+            full_name_field.visible = is_candidate
+            phone_field.visible = is_candidate
+            linkedin_field.visible = is_candidate
 
         def handle_registration() -> None:
             assert email_input is not None
             assert password_input is not None
             assert role_toggle is not None
             assert full_name_input is not None
+            assert phone_input is not None
+            assert linkedin_input is not None
+
+            if not _validate_auth_inputs(email_input):
+                return
 
             selected_role = role_toggle.value or ROLE_CANDIDATE
             full_name = full_name_input.value or None
+            phone = phone_input.value or None
+            linkedin_url = linkedin_input.value or None
             if selected_role != ROLE_CANDIDATE:
                 full_name = None
+                phone = None
+                linkedin_url = None
 
             try:
                 with get_session() as session:
@@ -142,6 +187,8 @@ def register_auth_pages() -> None:
                         password=password_input.value or "",
                         role=selected_role,
                         full_name=full_name,
+                        phone=phone,
+                        linkedin_url=linkedin_url,
                     )
             except ValueError as error:
                 _show_auth_error(error)
@@ -166,16 +213,33 @@ def register_auth_pages() -> None:
                     role_toggle.props("unelevated no-caps spread")
 
                     full_name_field, full_name_input = _auth_text_field(
-                        "Vollständiger Name",
+                        "Vollständiger Name *",
                         "Anna Muster",
                     )
-                    _, email_input = _auth_text_field("E-Mail", "email@beispiel.ch")
+                    phone_field, phone_input = _auth_text_field(
+                        "Mobilnummer *",
+                        "079 123 45 67",
+                        input_type="tel",
+                    )
+                    linkedin_field, linkedin_input = _auth_text_field(
+                        "LinkedIn-Profil (optional)",
+                        "https://www.linkedin.com/in/anna-muster",
+                        input_type="url",
+                    )
+                    _, email_input = _auth_text_field(
+                        "E-Mail *",
+                        "email@beispiel.ch",
+                        input_type="email",
+                        validation=_email_validation_message,
+                    )
                     _, password_input = _auth_text_field(
-                        "Passwort",
+                        "Passwort *",
                         "********",
                         password=True,
                     )
                     full_name_input.on("keydown.enter", handle_registration)
+                    phone_input.on("keydown.enter", handle_registration)
+                    linkedin_input.on("keydown.enter", handle_registration)
                     password_input.on("keydown.enter", handle_registration)
                     sync_candidate_fields()
 
@@ -207,21 +271,61 @@ def _render_auth_back_link() -> None:
     ).classes("eh-auth-back-link")
 
 
-def _auth_text_input(label: str, placeholder: str, *, password: bool = False):
-    _, input_element = _auth_text_field(label, placeholder, password=password)
+def _auth_text_input(
+    label: str,
+    placeholder: str,
+    *,
+    password: bool = False,
+    input_type: str | None = None,
+    validation=None,
+):
+    _, input_element = _auth_text_field(
+        label,
+        placeholder,
+        password=password,
+        input_type=input_type,
+        validation=validation,
+    )
     return input_element
 
 
-def _auth_text_field(label: str, placeholder: str, *, password: bool = False):
+def _auth_text_field(
+    label: str,
+    placeholder: str,
+    *,
+    password: bool = False,
+    input_type: str | None = None,
+    validation=None,
+):
     with ui.column().classes("eh-auth-field") as field:
         ui.label(label).classes("eh-auth-field-label")
         input_element = ui.input(
             placeholder=placeholder,
             password=password,
             password_toggle_button=password,
+            validation=validation,
         ).classes("eh-input eh-auth-input")
-        input_element.props("outlined")
+        input_props = "outlined"
+        if input_type is not None:
+            input_props = f"{input_props} type={input_type}"
+        input_element.props(input_props)
+        if validation is not None:
+            input_element.without_auto_validation()
+            input_element.on("blur", input_element.validate)
     return field, input_element
+
+
+def _validate_auth_inputs(*input_elements) -> bool:
+    return all(input_element.validate() is True for input_element in input_elements)
+
+
+def _email_validation_message(value: str | None) -> str | None:
+    normalized_value = (value or "").strip()
+    if not normalized_value:
+        return _EMAIL_EMPTY_MESSAGE
+    if _EMAIL_PATTERN.fullmatch(normalized_value):
+        return None
+    return _EMAIL_INVALID_MESSAGE
 
 
 def _show_auth_error(error: ValueError) -> None:
