@@ -13,6 +13,7 @@ class Candidate(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_account_id: int = Field(
         foreign_key="user_accounts.id",
+        ondelete="RESTRICT",
         unique=True,
         index=True,
     )

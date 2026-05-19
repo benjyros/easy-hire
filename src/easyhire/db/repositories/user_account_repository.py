@@ -4,7 +4,7 @@ from sqlmodel import Session, select
 
 from easyhire.db.models import UserAccount
 from easyhire.db.models.timestamps import utc_now
-from easyhire.db.models.user_account import ROLE_CANDIDATE
+from easyhire.db.models.user_account import ROLE_CANDIDATE, normalize_user_account_email
 
 
 class UserAccountRepository:
@@ -20,7 +20,7 @@ class UserAccountRepository:
         is_active: bool = True,
     ) -> UserAccount:
         account = UserAccount(
-            email=email,
+            email=normalize_user_account_email(email),
             password_hash=password_hash,
             role=role,
             is_active=is_active,
@@ -34,7 +34,9 @@ class UserAccountRepository:
         return session.get(UserAccount, id)
 
     def get_by_email(self, session: Session, email: str) -> UserAccount | None:
-        statement = select(UserAccount).where(UserAccount.email == email)
+        statement = select(UserAccount).where(
+            UserAccount.email == normalize_user_account_email(email)
+        )
         return session.exec(statement).first()
 
     def update(
@@ -48,6 +50,8 @@ class UserAccountRepository:
             return None
 
         for field_name, value in updates.items():
+            if field_name == "email":
+                value = normalize_user_account_email(value)
             setattr(account, field_name, value)
         account.updated_at = utc_now()
 

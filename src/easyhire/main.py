@@ -3,13 +3,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from easyhire.core.settings import load_settings
-from easyhire.db.session import create_db_and_tables
+from easyhire.db.seed import seed_demo_data_if_empty
+from easyhire.db.session import create_db_and_tables, get_session
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """Initialize application resources on startup."""
     create_db_and_tables()
+    with get_session() as session:
+        seed_demo_data_if_empty(session)
     yield
 
 

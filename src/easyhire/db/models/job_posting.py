@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Column, Text
+from sqlalchemy import CheckConstraint, Column, Index, Text
 from sqlmodel import Field, SQLModel
 
 from easyhire.db.models.timestamps import utc_now
@@ -46,16 +46,51 @@ JOB_CLOSE_OR_ARCHIVE_STATUSES = frozenset(
         JOB_STATUS_ARCHIVED,
     }
 )
+_JOB_LOCATION_TYPES_SQL = ", ".join(
+    f"'{location_type}'" for location_type in sorted(JOB_LOCATION_TYPES)
+)
+_EMPLOYMENT_TYPES_SQL = ", ".join(
+    f"'{employment_type}'" for employment_type in sorted(EMPLOYMENT_TYPES)
+)
+_JOB_STATUSES_SQL = ", ".join(f"'{status}'" for status in sorted(JOB_STATUSES))
 
 
 class JobPosting(SQLModel, table=True):
     """Persisted job posting shown to applicants and HR managers."""
 
     __tablename__ = "job_postings"
+    __table_args__ = (
+        CheckConstraint(
+            f"location_type IN ({_JOB_LOCATION_TYPES_SQL})",
+            name="ck_job_postings_location_type",
+        ),
+        CheckConstraint(
+            f"employment_type IN ({_EMPLOYMENT_TYPES_SQL})",
+            name="ck_job_postings_employment_type",
+        ),
+        CheckConstraint(
+            f"status IN ({_JOB_STATUSES_SQL})",
+            name="ck_job_postings_status",
+        ),
+        CheckConstraint(
+            "salary_min IS NULL OR salary_min >= 0",
+            name="ck_job_postings_salary_min_non_negative",
+        ),
+        CheckConstraint(
+            "salary_max IS NULL OR salary_max >= 0",
+            name="ck_job_postings_salary_max_non_negative",
+        ),
+        CheckConstraint(
+            "salary_min IS NULL OR salary_max IS NULL OR salary_max >= salary_min",
+            name="ck_job_postings_salary_range",
+        ),
+        Index("ix_job_postings_status_published_at", "status", "published_at"),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     created_by_user_account_id: int = Field(
         foreign_key="user_accounts.id",
+        ondelete="RESTRICT",
         index=True,
     )
     title: str = Field(max_length=160, index=True)

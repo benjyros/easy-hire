@@ -96,6 +96,7 @@ easy-hire/
 │   │   │   ├── candidate_repository.py     # CRUD for candidates
 │   │   │   ├── job_posting_repository.py   # CRUD for job postings
 │   │   │   └── application_repository.py   # CRUD for applications
+│   │   ├── seed.py                 # First-run Swiss demo data seeder
 │   │   └── session.py              # Engine + session helpers
 │   └── ui/
 │       ├── pages/
@@ -275,6 +276,18 @@ NiceGUI bootstrap app:
 uvicorn easyhire.ui_app:app --reload --app-dir src
 ```
 
+### First-start demo data
+
+On the first app start with an empty local SQLite database, EasyHire automatically seeds a small Swiss demo dataset so the UI is immediately usable.
+
+Demo logins:
+
+- HR manager: `nora.keller@easyhire.example`
+- Candidate: `luca.meier@easyhire.example`
+- Password for both: `easyhire-demo`
+
+The seed creates one HR account, one candidate login for demoing the candidate flow, several additional Swiss sample candidates, published job postings, and example applications with real PDF files under `data/uploads/seeded/` so the dashboard resume preview works out of the box.
+
 Optional environment variables:
 
 ```bash
@@ -289,7 +302,7 @@ export EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS="900"
 
 If `EASYHIRE_UI_STORAGE_SECRET` is not set, the bootstrap uses a local development default so `app.storage.user` works out of the box.
 If `OPENAI_API_KEY` is not set, EasyHire uses deterministic mock scoring so the app still works without API access. Keep `gpt-5-nano` for the lowest-cost demo configuration unless a test explicitly needs another model.
-If table constraints change during development, delete the ignored local `data/sqlite/easyhire.db` before the next demo run so `create_all()` can create a fresh course-scope database.
+If table constraints change during development, delete the ignored local `data/sqlite/easyhire.db` before the next demo run so `create_all()` can create a fresh course-scope database. On the next startup, the first-run demo seed will populate the empty database again.
 
 ### Daily workflow
 

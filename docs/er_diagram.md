@@ -30,7 +30,7 @@ This document captures the planned target domain model for EasyHire.
 | Column | Type | Rules | Purpose |
 | --- | --- | --- | --- |
 | `id` | integer | PK | Stable account identifier |
-| `email` | string | UNIQUE, NOT NULL | Login identity |
+| `email` | string | UNIQUE, NOT NULL, validated email format | Login identity |
 | `password_hash` | string | NOT NULL | Password storage |
 | `role` | string | NOT NULL, constrained | `candidate` or `hr_manager` |
 | `is_active` | boolean | NOT NULL, default true | Account enable/disable flag |
@@ -108,8 +108,11 @@ This document captures the planned target domain model for EasyHire.
 - `applications.status` should be constrained to the allowed workflow values.
 - `job_postings.status` should be constrained to the allowed publication states.
 - `user_accounts.role` should be constrained to the supported roles.
+- `user_accounts.email` should be syntactically validated in the model/repository layer because SQLite has no native RFC-compliant email column type.
 - `applications.resume_storage_path` should be unique if stored as a reusable relative path.
 - `salary_min` and `salary_max` should be non-negative, and `salary_max` should not be lower than `salary_min`.
+
+Because Alembic migrations are intentionally out of scope for this course project, local SQLite files should be deleted and recreated when new schema constraints or indexes are introduced.
 
 ## Recommended indexes
 
