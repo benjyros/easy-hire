@@ -16,6 +16,8 @@ class AppSettings:
     openai_model: str
     openai_timeout_seconds: float
     openai_max_output_tokens: int
+    basic_auth_user: str | None
+    basic_auth_password: str | None
 
 
 def _read_bool_env(name: str, default: bool) -> bool:
@@ -102,6 +104,8 @@ def load_settings() -> AppSettings:
         "EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS",
         default=900,
     )
+    basic_auth_user = _read_optional_str_env("EASYHIRE_BASIC_AUTH_USER")
+    basic_auth_password = _read_optional_str_env("EASYHIRE_BASIC_AUTH_PASSWORD")
 
     if not ui_mount_path.startswith("/"):
         raise ValueError(
@@ -120,4 +124,6 @@ def load_settings() -> AppSettings:
         openai_model=openai_model,
         openai_timeout_seconds=openai_timeout_seconds,
         openai_max_output_tokens=openai_max_output_tokens,
+        basic_auth_user=basic_auth_user,
+        basic_auth_password=basic_auth_password,
     )

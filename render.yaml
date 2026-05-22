@@ -14,3 +14,7 @@ services:
         generateValue: true
       - key: OPENAI_API_KEY
         sync: false
+      - key: EASYHIRE_BASIC_AUTH_USER
+        sync: false
+      - key: EASYHIRE_BASIC_AUTH_PASSWORD
+        sync: false
