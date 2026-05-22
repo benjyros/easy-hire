@@ -169,6 +169,7 @@ def _openai_parse(
     text_format: type[BaseModel],
     instructions: str,
     input_text: str,
+    step_label: str,
 ) -> BaseModel:
     response = client.responses.parse(
         model=model,
@@ -179,7 +180,19 @@ def _openai_parse(
         reasoning={"effort": "minimal"},
         store=False,
     )
-    return _parsed_output(response, text_format)
+    usage = getattr(response, "usage", None)
+    logger.info(
+        "OpenAI %s OK: model=%s request_id=%s tokens(in=%s out=%s total=%s)",
+        step_label,
+        getattr(response, "model", model),
+        getattr(response, "id", "?"),
+        getattr(usage, "input_tokens", "?"),
+        getattr(usage, "output_tokens", "?"),
+        getattr(usage, "total_tokens", "?"),
+    )
+    parsed = _parsed_output(response, text_format)
+    logger.debug("OpenAI %s parsed output: %s", step_label, parsed.model_dump_json())
+    return parsed
 
 
 def _score_resume_with_openai(
@@ -195,6 +208,7 @@ def _score_resume_with_openai(
         logger.warning("OpenAI package is not installed; falling back to mock scoring")
         return None
 
+    logger.info("Calling OpenAI for resume scoring: model=%s timeout=%ss", model, timeout_seconds)
     try:
         client = OpenAI(api_key=api_key, timeout=timeout_seconds)
         facts = _openai_parse(
@@ -209,6 +223,7 @@ def _score_resume_with_openai(
                 "Return only facts supported by the resume text."
             ),
             input_text=_build_resume_extraction_input(resume_text),
+            step_label="facts-extraction",
         )
         if not isinstance(facts, ResumeFacts):
             raise TypeError("Expected ResumeFacts structured output")
@@ -233,9 +248,17 @@ def _score_resume_with_openai(
                 "requirements. Do not decide whether to hire, reject, or interview."
             ),
             input_text=_build_scoring_input(facts, job_description),
+            step_label="scoring",
         )
         if not isinstance(result, ResumeMatchResult):
             raise TypeError("Expected ResumeMatchResult structured output")
+        logger.info(
+            "OpenAI scoring result: score=%s matched=%d missing=%d reasoning=%r",
+            result.score,
+            len(result.matched_requirements),
+            len(result.missing_requirements),
+            result.reasoning_summary,
+        )
         return result.score
     except Exception:
         logger.warning("OpenAI matching failed; falling back to mock scoring", exc_info=True)
@@ -278,6 +301,12 @@ class MatchingService:
                 max_output_tokens=settings.openai_max_output_tokens,
             )
             if score is not None:
+                logger.info("Match score from OpenAI: %s", score)
                 return score
+            logger.warning("OpenAI returned no score; using mock score instead")
+        else:
+            logger.info("OPENAI_API_KEY not set; using mock score")
 
-        return _score_resume_with_mock(resume_text, job_description)
+        mock_score = _score_resume_with_mock(resume_text, job_description)
+        logger.info("Match score from mock: %s", mock_score)
+        return mock_score
