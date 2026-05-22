@@ -25,11 +25,9 @@ def render_job_openings(
     postings: list[JobPostingRead],
     *,
     selected_job_status: str | None,
+    has_any_postings: bool | None = None,
 ) -> None:
-    filtered_postings = _filter_job_postings_by_status(
-        postings,
-        selected_job_status,
-    )
+    has_any_postings = bool(postings) if has_any_postings is None else has_any_postings
 
     with ui.column().classes("eh-dashboard-card"):
         with ui.row().classes("eh-dashboard-card-header"):
@@ -44,7 +42,7 @@ def render_job_openings(
                 on_click=lambda: ui.navigate.to(_job_create_path()),
             ).classes("eh-dashboard-create-button")
 
-        if not postings:
+        if not has_any_postings:
             with ui.column().classes("eh-dashboard-empty-card"):
                 ui.label("Noch keine Stellenanzeigen.").classes("eh-h3")
                 ui.label("Erstellte Stellenanzeigen erscheinen hier.").classes(
@@ -52,7 +50,7 @@ def render_job_openings(
                 )
             return
 
-        if not filtered_postings:
+        if not postings:
             status_label = _JOB_STATUS_LABELS.get(
                 selected_job_status or "",
                 "diesem Status",
@@ -67,7 +65,7 @@ def render_job_openings(
             return
 
         with ui.column().classes("eh-dashboard-job-list"):
-            for posting in sorted(filtered_postings, key=_job_sort_key):
+            for posting in postings:
                 _render_job_opening_row(posting)
 
 
@@ -145,22 +143,6 @@ def _render_job_meta_item(icon: str, text: str) -> None:
     with ui.row().classes("eh-dashboard-job-meta-item"):
         ui.icon(icon)
         ui.label(text)
-
-
-def _job_sort_key(posting: JobPostingRead) -> tuple[int, str]:
-    status_order = 0 if posting.status == JOB_STATUS_PUBLISHED else 1
-    return status_order, posting.title.casefold()
-
-
-def _filter_job_postings_by_status(
-    postings: list[JobPostingRead],
-    selected_job_status: str | None,
-) -> list[JobPostingRead]:
-    if selected_job_status is None:
-        return postings
-    return [
-        posting for posting in postings if posting.status == selected_job_status
-    ]
 
 
 def _build_job_status_options() -> dict[str, str]:

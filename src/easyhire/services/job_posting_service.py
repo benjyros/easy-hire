@@ -18,10 +18,23 @@ from easyhire.db.repositories import JobPostingRepository
 from easyhire.services.exceptions import NotFoundError, ValidationError
 from easyhire.services.schemas.job_posting import (
     JobPostingCreate,
+    JobPostingDashboardStats,
     JobPostingRead,
     JobPostingUpdate,
 )
+from easyhire.utils.parsing import normalize_optional_text, normalize_text
 from easyhire.utils.validation import require_allowed_value
+
+_TEXT_FIELDS = frozenset(
+    {
+        "title",
+        "department",
+        "location",
+        "description",
+        "requirements_text",
+    }
+)
+_OPTIONAL_TEXT_FIELDS = frozenset({"responsibilities_text", "nice_to_have_text"})
 
 
 class JobPostingService:
@@ -41,10 +54,12 @@ class JobPostingService:
         *,
         created_by_user_account_id: int,
     ) -> JobPostingRead:
+        data = self._normalize_create_data(data)
         self._validate_status(data.status)
         self._validate_location_type(data.location_type)
         self._validate_employment_type(data.employment_type)
         self._validate_salary_range(data.salary_min, data.salary_max)
+        self._validate_currency(data.currency)
 
         published_at = data.published_at
         if data.status == JOB_STATUS_PUBLISHED and published_at is None:
@@ -84,6 +99,26 @@ class JobPostingService:
     def list_published(self, session: Session) -> list[JobPostingRead]:
         return [self._to_read(p) for p in self._repository.get_published(session)]
 
+    def list_dashboard_rows(
+        self,
+        session: Session,
+        status: str | None = None,
+    ) -> list[JobPostingRead]:
+        if status is not None:
+            self._validate_status(status)
+
+        postings = [self._to_read(p) for p in self._repository.get_all(session)]
+        if status is not None:
+            postings = [posting for posting in postings if posting.status == status]
+        return sorted(postings, key=_dashboard_job_sort_key)
+
+    def get_dashboard_stats(self, session: Session) -> JobPostingDashboardStats:
+        postings = self._repository.get_all(session)
+        active_jobs = sum(
+            1 for posting in postings if posting.status == JOB_STATUS_PUBLISHED
+        )
+        return JobPostingDashboardStats(active_jobs=active_jobs)
+
     def update(
         self,
         session: Session,
@@ -94,6 +129,7 @@ class JobPostingService:
         if posting is None:
             raise NotFoundError(f"Job posting {job_posting_id} not found")
 
+        data = self._normalize_update_data(data)
         changes = data.model_dump(exclude_unset=True)
 
         merged_status = changes.get("status", posting.status)
@@ -110,6 +146,8 @@ class JobPostingService:
             self._validate_employment_type(merged_employment_type)
         if "salary_min" in changes or "salary_max" in changes:
             self._validate_salary_range(merged_salary_min, merged_salary_max)
+        if "currency" in changes:
+            self._validate_currency(changes["currency"])
 
         merged_published_at = changes.get("published_at", posting.published_at)
         if merged_status == JOB_STATUS_PUBLISHED and merged_published_at is None:
@@ -176,3 +214,39 @@ class JobPostingService:
     ) -> None:
         if salary_min is not None and salary_max is not None and salary_max < salary_min:
             raise ValidationError("salary_max must be greater than or equal to salary_min")
+
+    @staticmethod
+    def _validate_currency(currency: str | None) -> None:
+        if currency is not None and len(currency) != 3:
+            raise ValidationError("currency must be a three-letter ISO code")
+
+    @staticmethod
+    def _normalize_create_data(data: JobPostingCreate) -> JobPostingCreate:
+        return JobPostingCreate(**_normalize_job_payload(data.model_dump()))
+
+    @staticmethod
+    def _normalize_update_data(data: JobPostingUpdate) -> JobPostingUpdate:
+        return JobPostingUpdate(**_normalize_job_payload(data.model_dump(exclude_unset=True)))
+
+
+def _normalize_job_payload(payload: dict[str, object]) -> dict[str, object]:
+    normalized = dict(payload)
+    for field_name in _TEXT_FIELDS & normalized.keys():
+        normalized[field_name] = normalize_text(normalized[field_name])
+    for field_name in _OPTIONAL_TEXT_FIELDS & normalized.keys():
+        normalized[field_name] = normalize_optional_text(normalized[field_name])
+    if "currency" in normalized:
+        currency = normalize_optional_text(normalized["currency"])
+        normalized["currency"] = currency.upper() if currency is not None else None
+    if "location_type" in normalized:
+        normalized["location_type"] = normalize_text(normalized["location_type"])
+    if "employment_type" in normalized:
+        normalized["employment_type"] = normalize_text(normalized["employment_type"])
+    if "status" in normalized:
+        normalized["status"] = normalize_text(normalized["status"])
+    return normalized
+
+
+def _dashboard_job_sort_key(posting: JobPostingRead) -> tuple[int, str]:
+    status_order = 0 if posting.status == JOB_STATUS_PUBLISHED else 1
+    return status_order, posting.title.casefold()

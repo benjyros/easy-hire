@@ -10,14 +10,17 @@ from easyhire.services import (
     APPLICATION_ERROR_EMPTY_RESUME,
     APPLICATION_ERROR_INVALID_CANDIDATE,
     APPLICATION_ERROR_INVALID_RESUME_TYPE,
+    APPLICATION_ERROR_RESUME_TOO_LARGE,
     APPLICATION_ERROR_UNPUBLISHED_JOB,
     ApplicationCreate,
     ApplicationRead,
     ApplicationService,
     JobPostingRead,
+    MAX_RESUME_UPLOAD_BYTES,
     NotFoundError,
     ResumeUpload,
     ValidationError,
+    is_valid_resume_pdf_upload,
 )
 from easyhire.ui.components import action_button, flash, notify
 from easyhire.utils.formatting import format_file_size_mb
@@ -26,11 +29,13 @@ from easyhire.utils.parsing import parse_positive_int as _valid_positive_int
 _logger = logging.getLogger(__name__)
 _application_service = ApplicationService()
 
-MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
-
 _APPLICATION_VALIDATION_MESSAGES = {
     APPLICATION_ERROR_EMPTY_RESUME: "Bitte lade deinen Lebenslauf als PDF hoch.",
     APPLICATION_ERROR_INVALID_RESUME_TYPE: "Bitte lade deinen Lebenslauf als PDF hoch.",
+    APPLICATION_ERROR_RESUME_TOO_LARGE: (
+        "Bitte lade eine PDF-Datei bis "
+        f"{format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
+    ),
     APPLICATION_ERROR_INVALID_CANDIDATE: (
         "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
     ),
@@ -299,7 +304,4 @@ def _is_pdf_upload(
     content_type: str,
     content: bytes | None = None,
 ) -> bool:
-    has_pdf_name = filename.lower().endswith(".pdf")
-    has_pdf_type = content_type.lower() == "application/pdf"
-    has_pdf_header = content is None or content.startswith(b"%PDF-")
-    return (has_pdf_name or has_pdf_type) and has_pdf_header
+    return is_valid_resume_pdf_upload(filename, content_type, content)

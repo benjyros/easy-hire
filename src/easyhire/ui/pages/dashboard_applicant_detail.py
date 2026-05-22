@@ -235,9 +235,6 @@ def _handle_status_change(
     status = str(selected_status or "")
     if status == current_status:
         return
-    if status not in _STATUS_LABELS:
-        notify("Dieser Status ist nicht gültig.", kind="negative")
-        return
 
     _update_application_status(
         application_id,

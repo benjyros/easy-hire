@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from nicegui import ui
@@ -32,7 +32,7 @@ from easyhire.ui.pages.dashboard_shared import (
     valid_positive_int,
 )
 from easyhire.utils.formatting import DEFAULT_CURRENCY, format_decimal_input
-from easyhire.utils.parsing import normalize_text, parse_optional_decimal
+from easyhire.utils.parsing import normalize_text
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
@@ -384,31 +384,10 @@ def _build_job_posting_payload(
 ) -> tuple[dict[str, Any] | None, list[str]]:
     errors: list[str] = []
 
-    if not values.title:
-        errors.append("Der Jobtitel ist erforderlich.")
-    if not values.department:
-        errors.append("Die Abteilung ist erforderlich.")
-    if not values.location:
-        errors.append("Der Standort ist erforderlich.")
-    if not values.description:
-        errors.append("Die Jobbeschreibung ist erforderlich.")
-    if not values.requirements_text:
-        errors.append("Die Anforderungen sind erforderlich.")
-    if values.location_type not in LOCATION_TYPE_LABELS:
-        errors.append("Bitte wähle ein gültiges Arbeitsmodell.")
-    if values.employment_type not in EMPLOYMENT_TYPE_LABELS:
-        errors.append("Bitte wähle einen gültigen Jobtyp.")
-    if values.status not in JOB_STATUS_LABELS:
-        errors.append("Bitte wähle einen gültigen Status.")
-
     salary_min = _parse_optional_decimal(values.salary_min, "Lohn von", errors)
     salary_max = _parse_optional_decimal(values.salary_max, "Lohn bis", errors)
-    if salary_min is not None and salary_max is not None and salary_max < salary_min:
-        errors.append("Der maximale Lohn darf nicht kleiner als der minimale Lohn sein.")
 
     currency = values.currency or DEFAULT_CURRENCY
-    if len(currency) != 3:
-        errors.append("Die Währung muss als dreistelliger ISO-Code angegeben werden.")
 
     if errors:
         return None, errors
@@ -480,7 +459,7 @@ def _persist_job_posting(
         )
         return None
     except ValidationError as error:
-        notify(str(error), kind="negative")
+        notify(_job_service_validation_message(error), kind="negative")
         return None
     except ValueError as error:
         notify(str(error), kind="negative")
@@ -541,14 +520,22 @@ def _parse_optional_decimal(
     label: str,
     errors: list[str],
 ) -> Decimal | None:
-    try:
-        return parse_optional_decimal(value)
-    except ValueError as error:
-        if str(error) == "must not be negative":
-            errors.append(f"{label} darf nicht negativ sein.")
-            return None
-        errors.append(f"{label} muss eine positive Zahl sein.")
+    normalized = value.replace("'", "").replace(" ", "")
+    if not normalized:
         return None
+    if "," in normalized and "." not in normalized:
+        normalized = normalized.replace(",", ".")
+
+    try:
+        parsed = Decimal(normalized)
+    except (InvalidOperation, ValueError):
+        errors.append(f"{label} muss eine Zahl sein.")
+        return None
+
+    if not parsed.is_finite():
+        errors.append(f"{label} muss eine Zahl sein.")
+        return None
+    return parsed
 
 
 def _format_decimal_input(value: Decimal | None) -> str:
@@ -565,9 +552,35 @@ def _job_schema_validation_message(error: PydanticValidationError) -> str:
         loc = item.get("loc", ())
         field_name = next((str(part) for part in loc if isinstance(part, str)), "")
         label = _SCHEMA_FIELD_LABELS.get(field_name, field_name or "Eingabe")
-        message = str(item.get("msg", "Ungültiger Wert."))
+        message = _schema_error_message(label, item)
         messages.append(f"{label}: {message}")
 
     if not messages:
         return "Die Eingaben konnten nicht validiert werden."
     return " ".join(messages)
+
+
+def _schema_error_message(label: str, item: dict[str, Any]) -> str:
+    error_type = str(item.get("type", ""))
+    if error_type in {"missing", "string_too_short"}:
+        return "ist erforderlich."
+    if error_type == "string_too_long":
+        return "ist zu lang."
+    if error_type == "greater_than_equal":
+        return "darf nicht negativ sein."
+    return str(item.get("msg", "Ungültiger Wert."))
+
+
+def _job_service_validation_message(error: ValidationError) -> str:
+    message = str(error)
+    if message == "salary_max must be greater than or equal to salary_min":
+        return "Der maximale Lohn darf nicht kleiner als der minimale Lohn sein."
+    if message == "currency must be a three-letter ISO code":
+        return "Die Währung muss als dreistelliger ISO-Code angegeben werden."
+    if message.startswith("location_type must be one of:"):
+        return "Bitte wähle ein gültiges Arbeitsmodell."
+    if message.startswith("employment_type must be one of:"):
+        return "Bitte wähle einen gültigen Jobtyp."
+    if message.startswith("status must be one of:"):
+        return "Bitte wähle einen gültigen Status."
+    return message

@@ -125,6 +125,7 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
         match_score_order: str,
         submitted_at_order: str,
         application_id: int | None,
+        selected_job_status: str | None,
     ) -> dashboard_page.DashboardData:
         visible_rows = [
             row
@@ -150,6 +151,7 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
                 under_review=1,
             ),
             postings=postings,
+            job_postings=postings,
         )
 
     async def scenario() -> None:
@@ -196,6 +198,7 @@ def test_hr_dashboard_handles_empty_database(monkeypatch) -> None:
         match_score_order: str,
         submitted_at_order: str,
         application_id: int | None,
+        selected_job_status: str | None,
     ) -> dashboard_page.DashboardData:
         return dashboard_page.DashboardData(
             rows=[],
@@ -207,6 +210,7 @@ def test_hr_dashboard_handles_empty_database(monkeypatch) -> None:
                 under_review=0,
             ),
             postings=[],
+            job_postings=[],
         )
 
     async def scenario() -> None:

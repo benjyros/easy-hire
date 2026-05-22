@@ -64,6 +64,8 @@ def logout(self) -> None: ...
 | `get(session, id)` | `Session`, `int` | `JobPostingRead` | Get a single job posting by ID. Raises `NotFoundError` if missing |
 | `list(session)` | `Session` | `list[JobPostingRead]` | Return all job postings |
 | `list_published(session)` | `Session` | `list[JobPostingRead]` | Return only published job postings, ordered by publication time |
+| `list_dashboard_rows(session, status)` | `Session`, optional `str` | `list[JobPostingRead]` | Return job postings for the HR dashboard, optionally filtered by status and ordered for dashboard display |
+| `get_dashboard_stats(session)` | `Session` | `JobPostingDashboardStats` | Return aggregate job posting counts for dashboard stat cards |
 | `update(session, id, data)` | `Session`, `int`, `JobPostingUpdate` | `JobPostingRead` | Update an existing job posting. Raises `NotFoundError` if missing |
 | `close_or_archive(session, id, status)` | `Session`, `int`, `str` | `JobPostingRead` | Close or archive a job posting. Raises `NotFoundError` if missing |
 
@@ -74,6 +76,8 @@ def create(self, session: Session, data: JobPostingCreate, *, created_by_user_ac
 def get(self, session: Session, id: int) -> JobPostingRead: ...
 def list(self, session: Session) -> list[JobPostingRead]: ...
 def list_published(self, session: Session) -> list[JobPostingRead]: ...
+def list_dashboard_rows(self, session: Session, status: str | None = None) -> list[JobPostingRead]: ...
+def get_dashboard_stats(self, session: Session) -> JobPostingDashboardStats: ...
 def update(self, session: Session, id: int, data: JobPostingUpdate) -> JobPostingRead: ...
 def close_or_archive(self, session: Session, id: int, status: str) -> JobPostingRead: ...
 ```
@@ -83,6 +87,8 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 `created_by_user_account_id` is resolved from the authenticated session at the call site (the UI page) and passed into `create()` as a keyword-only argument; the service itself does not read session storage.
 
 Each method takes a `Session` as the first argument. NiceGUI pages obtain the session via `easyhire.db.session.get_session()` so the caller controls the session lifetime; the injected `JobPostingRepository` owns commit and refresh. Tests can pass a fake repository or use an in-memory SQLite engine.
+
+`JobPostingDashboardStats` contains aggregate job posting counts such as `active_jobs`. The dashboard combines these counts with `ApplicationDashboardStats` instead of calculating job aggregates in the UI.
 
 ---
 
@@ -130,6 +136,8 @@ def update_status(self, session: Session, id: int, data: ApplicationStatusUpdate
 The candidate identity for `submit()` is resolved from the authenticated session at the call site (the UI page) and passed into `submit()` as a keyword-only `candidate_id` argument; the service itself does not read session storage.
 
 `ApplicationCreate` should contain application-specific text fields only, for example `job_posting_id` and optional `additional_info_text`.
+
+`ApplicationService.submit()` is the canonical validation point for resume uploads. It rejects empty uploads, non-PDF uploads, and PDFs larger than the configured maximum upload size before writing files or calculating scores. The UI may perform the same checks early for immediate feedback, but persisted behavior must not depend on UI-only validation.
 
 The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, and basic resume metadata if required.
 

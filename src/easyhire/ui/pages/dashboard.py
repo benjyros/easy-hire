@@ -8,7 +8,6 @@ from easyhire.core.session_state import (
     get_role,
     is_authenticated,
 )
-from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.db.models.user_account import ROLE_HR_MANAGER
 from easyhire.db.session import get_session
 from easyhire.services import (
@@ -16,6 +15,7 @@ from easyhire.services import (
     ApplicationDashboardRow,
     ApplicationDashboardStats,
     ApplicationService,
+    JobPostingDashboardStats,
     JobPostingRead,
     JobPostingService,
     NotFoundError,
@@ -74,6 +74,7 @@ class DashboardData:
     selected_row: ApplicationDashboardDetailRow | None
     stats: DashboardStats
     postings: list[JobPostingRead]
+    job_postings: list[JobPostingRead]
 
 
 def register_dashboard_page() -> None:
@@ -135,6 +136,9 @@ def register_dashboard_page() -> None:
             match_score_order=match_score_order,
             submitted_at_order=submitted_order,
             application_id=selected_application_id,
+            selected_job_status=(
+                selected_job_status if current_view == "jobs" else None
+            ),
         )
 
         with ui.column().classes("eh-dashboard-page"):
@@ -174,8 +178,9 @@ def register_dashboard_page() -> None:
                         selected_job_status=selected_job_status,
                     )
                     render_job_openings(
-                        postings,
+                        data.job_postings,
                         selected_job_status=selected_job_status,
+                        has_any_postings=bool(postings),
                     )
                     return None
 
@@ -248,10 +253,15 @@ def _load_dashboard_data(
     match_score_order: str,
     submitted_at_order: str,
     application_id: int | None,
+    selected_job_status: str | None,
 ) -> DashboardData | None:
     try:
         with get_session() as session:
             postings = _job_posting_service.list(session)
+            job_postings = _job_posting_service.list_dashboard_rows(
+                session,
+                status=selected_job_status,
+            )
             rows = _application_service.list_dashboard_rows(
                 session,
                 job_posting_id=job_posting_id,
@@ -259,6 +269,7 @@ def _load_dashboard_data(
                 submitted_at_order=submitted_at_order,
             )
             application_stats = _application_service.get_dashboard_stats(session)
+            job_stats = _job_posting_service.get_dashboard_stats(session)
             selected_row = None
             if application_id is not None and (
                 job_posting_id is None
@@ -282,8 +293,9 @@ def _load_dashboard_data(
     return DashboardData(
         rows=rows,
         selected_row=selected_row,
-        stats=_build_dashboard_stats(application_stats, postings),
+        stats=_build_dashboard_stats(application_stats, job_stats),
         postings=postings,
+        job_postings=job_postings,
     )
 
 
@@ -362,13 +374,10 @@ def _render_application_not_found(
 
 def _build_dashboard_stats(
     application_stats: ApplicationDashboardStats,
-    postings: list[JobPostingRead],
+    job_stats: JobPostingDashboardStats,
 ) -> DashboardStats:
-    active_jobs = sum(
-        1 for posting in postings if posting.status == JOB_STATUS_PUBLISHED
-    )
     return DashboardStats(
-        active_jobs=active_jobs,
+        active_jobs=job_stats.active_jobs,
         total_applications=application_stats.total_applications,
         shortlisted=application_stats.shortlisted,
         under_review=application_stats.under_review,

@@ -20,3 +20,13 @@ def test_auth_rejects_invalid_login() -> None:
         service.login(object(), email="  Missing@Example.com ", password="wrong")
 
     assert users.searched_email == "missing@example.com"
+
+
+def test_auth_service_validates_email_format_before_repository_lookup() -> None:
+    users = MissingUserRepository()
+    service = AuthService(user_accounts=users)
+
+    with pytest.raises(ValueError, match="valid email address"):
+        service.login(object(), email="not-an-email", password="wrong")
+
+    assert users.searched_email is None

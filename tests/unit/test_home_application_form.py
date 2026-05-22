@@ -5,6 +5,7 @@ from easyhire.services import (
     APPLICATION_ERROR_EMPTY_RESUME,
     APPLICATION_ERROR_INVALID_CANDIDATE,
     APPLICATION_ERROR_INVALID_RESUME_TYPE,
+    APPLICATION_ERROR_RESUME_TOO_LARGE,
     APPLICATION_ERROR_UNPUBLISHED_JOB,
     ValidationError,
 )
@@ -21,6 +22,10 @@ from easyhire.ui.pages.home_application_form import (
         (
             APPLICATION_ERROR_INVALID_RESUME_TYPE,
             "Bitte lade deinen Lebenslauf als PDF hoch.",
+        ),
+        (
+            APPLICATION_ERROR_RESUME_TOO_LARGE,
+            "Bitte lade eine PDF-Datei bis 5 MB hoch.",
         ),
         (
             APPLICATION_ERROR_INVALID_CANDIDATE,

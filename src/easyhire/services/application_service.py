@@ -29,9 +29,13 @@ from easyhire.services.schemas.application import (
     ResumeUpload,
 )
 from easyhire.utils.sorting import sort_by_value_then_id
+from easyhire.utils.parsing import normalize_optional_text
 from easyhire.utils.validation import is_positive_int, require_allowed_value
 
 _UPLOAD_DIR = Path("data/uploads")
+MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
+_PDF_CONTENT_TYPE = "application/pdf"
+_PDF_HEADER = b"%PDF-"
 
 _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
@@ -41,6 +45,7 @@ _UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
 APPLICATION_ERROR_INVALID_CANDIDATE = "application.invalid_candidate"
 APPLICATION_ERROR_INVALID_RESUME_TYPE = "application.invalid_resume_type"
 APPLICATION_ERROR_EMPTY_RESUME = "application.empty_resume"
+APPLICATION_ERROR_RESUME_TOO_LARGE = "application.resume_too_large"
 APPLICATION_ERROR_UNPUBLISHED_JOB = "application.unpublished_job"
 APPLICATION_ERROR_DUPLICATE_APPLICATION = "application.duplicate_application"
 
@@ -128,7 +133,7 @@ class ApplicationService:
                 resume_storage_path=str(storage_path),
                 resume_mime_type=resume_upload.content_type,
                 resume_extracted_text=extracted,
-                additional_info_text=data.additional_info_text,
+                additional_info_text=normalize_optional_text(data.additional_info_text),
                 match_score=score,
                 status=APPLICATION_STATUS_SUBMITTED,
             )
@@ -273,15 +278,27 @@ class ApplicationService:
                 "candidate_id must be a positive integer",
                 code=APPLICATION_ERROR_INVALID_CANDIDATE,
             )
-        if resume_upload.content_type != "application/pdf":
-            raise ValidationError(
-                "resume content_type must be 'application/pdf'",
-                code=APPLICATION_ERROR_INVALID_RESUME_TYPE,
-            )
         if not resume_upload.content:
             raise ValidationError(
                 "resume PDF content must not be empty",
                 code=APPLICATION_ERROR_EMPTY_RESUME,
+            )
+        if len(resume_upload.content) > MAX_RESUME_UPLOAD_BYTES:
+            raise ValidationError(
+                "resume PDF content exceeds the maximum upload size",
+                code=APPLICATION_ERROR_RESUME_TOO_LARGE,
+            )
+        if (
+            resume_upload.content_type != _PDF_CONTENT_TYPE
+            or not is_valid_resume_pdf_upload(
+                resume_upload.filename,
+                resume_upload.content_type,
+                resume_upload.content,
+            )
+        ):
+            raise ValidationError(
+                "resume upload must be a PDF file",
+                code=APPLICATION_ERROR_INVALID_RESUME_TYPE,
             )
 
     def _require_published_posting(self, session: Session, job_posting_id: int):
@@ -394,3 +411,14 @@ def _resolve_resume_storage_path(
     if not path.is_relative_to(upload_dir) or not path.is_file():
         raise NotFoundError("Resume PDF not found")
     return path
+
+
+def is_valid_resume_pdf_upload(
+    filename: str,
+    content_type: str,
+    content: bytes | None = None,
+) -> bool:
+    has_pdf_name = filename.lower().endswith(".pdf")
+    has_pdf_type = content_type.lower() == _PDF_CONTENT_TYPE
+    has_pdf_header = content is None or content.startswith(_PDF_HEADER)
+    return (has_pdf_name or has_pdf_type) and has_pdf_header

@@ -30,6 +30,8 @@ _AUTH_ERROR_MESSAGES = {
     "email must not be empty": "E-Mail darf nicht leer sein.",
     "password must not be empty": "Passwort darf nicht leer sein.",
     "role must be 'candidate' or 'hr_manager'": "Bitte wähle eine gültige Rolle.",
+    "email must be a valid email address": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "email must be at most 255 characters": "E-Mail-Adresse ist zu lang.",
     "full_name is required for candidate registration": (
         "Vollständiger Name ist für Bewerber erforderlich."
     ),

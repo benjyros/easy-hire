@@ -7,9 +7,13 @@ from easyhire.db.models.job_posting import JOB_STATUS_DRAFT, JOB_STATUS_PUBLISHE
 from easyhire.services import (
     APPLICATION_ERROR_DUPLICATE_APPLICATION,
     APPLICATION_ERROR_EMPTY_RESUME,
+    APPLICATION_ERROR_INVALID_RESUME_TYPE,
+    APPLICATION_ERROR_RESUME_TOO_LARGE,
     APPLICATION_ERROR_UNPUBLISHED_JOB,
     ApplicationCreate,
     ApplicationService,
+    ApplicationStatusUpdate,
+    MAX_RESUME_UPLOAD_BYTES,
     ResumeUpload,
 )
 from easyhire.services.exceptions import ValidationError
@@ -33,6 +37,42 @@ def test_application_rejects_empty_resume() -> None:
         )
 
     assert error.value.code == APPLICATION_ERROR_EMPTY_RESUME
+
+
+def test_application_rejects_non_pdf_resume_content() -> None:
+    service = ApplicationService()
+
+    with pytest.raises(ValidationError, match="PDF file") as error:
+        service.submit(
+            object(),
+            ApplicationCreate(job_posting_id=1),
+            ResumeUpload(
+                filename="resume.pdf",
+                content=b"not a pdf",
+                content_type="application/pdf",
+            ),
+            candidate_id=1,
+        )
+
+    assert error.value.code == APPLICATION_ERROR_INVALID_RESUME_TYPE
+
+
+def test_application_rejects_oversized_resume() -> None:
+    service = ApplicationService()
+
+    with pytest.raises(ValidationError, match="maximum upload size") as error:
+        service.submit(
+            object(),
+            ApplicationCreate(job_posting_id=1),
+            ResumeUpload(
+                filename="resume.pdf",
+                content=b"%PDF-" + b"x" * MAX_RESUME_UPLOAD_BYTES,
+                content_type="application/pdf",
+            ),
+            candidate_id=1,
+        )
+
+    assert error.value.code == APPLICATION_ERROR_RESUME_TOO_LARGE
 
 
 def test_application_rejects_unpublished_job_with_error_code() -> None:
@@ -67,6 +107,40 @@ def test_application_rejects_duplicate_submission_with_error_code() -> None:
         )
 
     assert error.value.code == APPLICATION_ERROR_DUPLICATE_APPLICATION
+
+
+@pytest.mark.parametrize(
+    ("additional_info_text", "expected"),
+    [
+        ("  Available soon.  ", "Available soon."),
+        ("   ", None),
+    ],
+)
+def test_application_normalizes_additional_info_before_persistence(
+    tmp_path,
+    additional_info_text: str,
+    expected: str | None,
+) -> None:
+    repository = _RecordingCreateRepository()
+    service = ApplicationService(
+        application_repository=repository,
+        job_posting_service=_FakeJobPostingService(),
+        resume_text_extractor=lambda _content: "Python SQLModel",
+        resume_scorer=lambda _resume_text, _job_text: 90,
+        upload_dir=tmp_path,
+    )
+
+    service.submit(
+        object(),
+        ApplicationCreate(
+            job_posting_id=1,
+            additional_info_text=additional_info_text,
+        ),
+        _resume_upload(),
+        candidate_id=1,
+    )
+
+    assert repository.created_kwargs["additional_info_text"] == expected
 
 
 def test_application_removes_saved_resume_when_persistence_fails(tmp_path) -> None:
@@ -141,6 +215,17 @@ def test_dashboard_detail_row_uses_shared_missing_data_labels() -> None:
     assert row.additional_info_text == "Available soon."
 
 
+def test_application_update_status_rejects_invalid_status() -> None:
+    service = ApplicationService(application_repository=object())
+
+    with pytest.raises(ValidationError, match="status must be one of"):
+        service.update_status(
+            object(),
+            1,
+            ApplicationStatusUpdate(status="invalid"),
+        )
+
+
 class _FakeApplicationRepository:
     def __init__(
         self,
@@ -187,6 +272,28 @@ class _FakeApplicationRepository:
 class _FailingCreateRepository(_FakeApplicationRepository):
     def create(self, *args, **kwargs):
         raise RuntimeError("database unavailable")
+
+
+class _RecordingCreateRepository(_FakeApplicationRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self.created_kwargs = {}
+
+    def create(self, session, **kwargs):
+        self.created_kwargs = kwargs
+        now = datetime(2026, 5, 13, tzinfo=timezone.utc)
+        return SimpleNamespace(
+            id=1,
+            candidate_id=kwargs["candidate_id"],
+            job_posting_id=kwargs["job_posting_id"],
+            resume_original_filename=kwargs["resume_original_filename"],
+            resume_uploaded_at=now,
+            additional_info_text=kwargs["additional_info_text"],
+            match_score=kwargs["match_score"],
+            status=kwargs["status"],
+            submitted_at=now,
+            updated_at=now,
+        )
 
 
 class _FakeJobPostingService:

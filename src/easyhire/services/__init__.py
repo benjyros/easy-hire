@@ -5,8 +5,11 @@ from easyhire.services.application_service import (
     APPLICATION_ERROR_EMPTY_RESUME,
     APPLICATION_ERROR_INVALID_CANDIDATE,
     APPLICATION_ERROR_INVALID_RESUME_TYPE,
+    APPLICATION_ERROR_RESUME_TOO_LARGE,
     APPLICATION_ERROR_UNPUBLISHED_JOB,
     ApplicationService,
+    MAX_RESUME_UPLOAD_BYTES,
+    is_valid_resume_pdf_upload,
 )
 from easyhire.services.matching_service import MatchingService
 from easyhire.services.exceptions import NotFoundError, ValidationError
@@ -19,6 +22,7 @@ from easyhire.services.schemas import (
     ApplicationResumeFile,
     ApplicationStatusUpdate,
     JobPostingCreate,
+    JobPostingDashboardStats,
     JobPostingRead,
     JobPostingUpdate,
     ResumeUpload,
@@ -33,7 +37,10 @@ __all__ = [
     "APPLICATION_ERROR_EMPTY_RESUME",
     "APPLICATION_ERROR_INVALID_CANDIDATE",
     "APPLICATION_ERROR_INVALID_RESUME_TYPE",
+    "APPLICATION_ERROR_RESUME_TOO_LARGE",
     "APPLICATION_ERROR_UNPUBLISHED_JOB",
+    "MAX_RESUME_UPLOAD_BYTES",
+    "is_valid_resume_pdf_upload",
     "MatchingService",
     "NotFoundError",
     "ValidationError",
@@ -46,6 +53,7 @@ __all__ = [
     "ApplicationStatusUpdate",
     "ResumeUpload",
     "JobPostingCreate",
+    "JobPostingDashboardStats",
     "JobPostingRead",
     "JobPostingUpdate",
 ]
