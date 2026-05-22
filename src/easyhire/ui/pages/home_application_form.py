@@ -1,10 +1,16 @@
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from nicegui import events, ui
 
 from easyhire.db.session import get_session
 from easyhire.services import (
+    APPLICATION_ERROR_DUPLICATE_APPLICATION,
+    APPLICATION_ERROR_EMPTY_RESUME,
+    APPLICATION_ERROR_INVALID_CANDIDATE,
+    APPLICATION_ERROR_INVALID_RESUME_TYPE,
+    APPLICATION_ERROR_UNPUBLISHED_JOB,
     ApplicationCreate,
     ApplicationRead,
     ApplicationService,
@@ -22,6 +28,66 @@ _application_service = ApplicationService()
 
 MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
 
+_APPLICATION_VALIDATION_MESSAGES = {
+    APPLICATION_ERROR_EMPTY_RESUME: "Bitte lade deinen Lebenslauf als PDF hoch.",
+    APPLICATION_ERROR_INVALID_RESUME_TYPE: "Bitte lade deinen Lebenslauf als PDF hoch.",
+    APPLICATION_ERROR_INVALID_CANDIDATE: (
+        "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
+    ),
+    APPLICATION_ERROR_UNPUBLISHED_JOB: (
+        "Diese Stelle ist nicht mehr für Bewerbungen geöffnet."
+    ),
+    APPLICATION_ERROR_DUPLICATE_APPLICATION: (
+        "Du hast dich bereits auf diese Stelle beworben."
+    ),
+}
+
+
+@dataclass
+class _UploadedResume:
+    filename: str | None = None
+    content: bytes | None = None
+    content_type: str | None = None
+
+    def clear(self) -> None:
+        self.filename = None
+        self.content = None
+        self.content_type = None
+
+    def set_pdf(self, *, filename: str, content: bytes) -> None:
+        self.filename = filename
+        self.content = content
+        self.content_type = "application/pdf"
+
+    def to_resume_upload(self) -> ResumeUpload | None:
+        if not self.filename or not self.content:
+            return None
+        return ResumeUpload(
+            filename=self.filename,
+            content=self.content,
+            content_type="application/pdf",
+        )
+
+
+@dataclass
+class _SubmitState:
+    is_submitting: bool = False
+    is_submitted: bool = False
+
+    @property
+    def is_locked(self) -> bool:
+        return self.is_submitting or self.is_submitted
+
+    def start(self) -> None:
+        self.is_submitting = True
+
+    def fail(self) -> None:
+        self.is_submitting = False
+
+    def complete(self) -> None:
+        self.is_submitting = False
+        self.is_submitted = True
+
 
 def render_application_form(
     posting: JobPostingRead,
@@ -29,95 +95,75 @@ def render_application_form(
     resolve_candidate_id: Callable[[JobPostingRead | None], int | None],
     embedded: bool = False,
 ) -> None:
-    uploaded_resume: dict[str, bytes | str | None] = {
-        "filename": None,
-        "content": None,
-        "content_type": None,
-    }
+    uploaded_resume = _UploadedResume()
     additional_info_input = None
     submit_button = None
     upload = None
-    submit_state = {
-        "is_submitting": False,
-        "is_submitted": False,
-    }
+    submit_state = _SubmitState()
 
-    def clear_uploaded_resume() -> None:
-        uploaded_resume.update(filename=None, content=None, content_type=None)
+    def clear_resume_selection() -> None:
+        uploaded_resume.clear()
+        if upload is not None:
+            upload.reset()
 
     def update_submit_button() -> None:
         if submit_button is None:
             return
-        if submit_state["is_submitting"] or submit_state["is_submitted"]:
+        if submit_state.is_locked:
             submit_button.disable()
             return
         submit_button.enable()
 
+    def fail_submit() -> None:
+        submit_state.fail()
+        update_submit_button()
+
     async def handle_upload(event: events.UploadEventArguments) -> None:
         filename, content_type, content = await _read_upload_file(event)
-        if len(content) > MAX_RESUME_UPLOAD_BYTES:
-            clear_uploaded_resume()
-            if upload is not None:
-                upload.reset()
-            notify(
-                (
-                    "Bitte lade eine PDF-Datei bis "
-                    f"{format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
-                ),
-                kind="negative",
-            )
-            return
-        if not content or not _is_pdf_upload(filename, content_type, content):
-            clear_uploaded_resume()
-            if upload is not None:
-                upload.reset()
-            notify("Bitte lade eine PDF-Datei hoch.", kind="negative")
+        error_message = _resume_upload_error_message(filename, content_type, content)
+        if error_message is not None:
+            clear_resume_selection()
+            notify(error_message, kind="negative")
             return
 
-        uploaded_resume.update(
-            filename=filename,
-            content=content,
-            content_type="application/pdf",
-        )
+        uploaded_resume.set_pdf(filename=filename, content=content)
         notify(f"{filename} wurde ausgewählt.", kind="positive")
 
     def handle_rejected(_: object) -> None:
-        clear_uploaded_resume()
-        if upload is not None:
-            upload.reset()
-        notify(
-            (
-                "Die Datei konnte nicht akzeptiert werden. Bitte lade eine "
-                f"PDF-Datei bis {format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
-            ),
-            kind="negative",
-        )
+        clear_resume_selection()
+        notify(_rejected_upload_message(), kind="negative")
 
     def handle_submit() -> None:
         assert additional_info_input is not None
 
-        if submit_state["is_submitting"] or submit_state["is_submitted"]:
+        if submit_state.is_locked:
             return
 
         candidate_id = resolve_candidate_id(posting)
         if candidate_id is None:
             return
 
-        filename = uploaded_resume["filename"]
-        content = uploaded_resume["content"]
-        if not isinstance(filename, str) or not isinstance(content, bytes) or not content:
+        posting_id = _valid_posting_id(posting)
+        if posting_id is None:
+            notify(
+                "Diese Stelle kann nicht für eine Bewerbung verwendet werden.",
+                kind="negative",
+            )
+            return
+
+        resume_upload = uploaded_resume.to_resume_upload()
+        if resume_upload is None:
             notify("Bitte lade deinen Lebenslauf als PDF hoch.", kind="negative")
             return
 
         additional_info = (additional_info_input.value or "").strip() or None
 
-        submit_state["is_submitting"] = True
+        submit_state.start()
         update_submit_button()
         try:
             _submit_application(
-                posting=posting,
-                filename=filename,
-                content=content,
+                posting_id=posting_id,
+                resume_upload=resume_upload,
                 additional_info=additional_info,
                 candidate_id=candidate_id,
             )
@@ -126,18 +172,11 @@ def render_application_form(
                 "Diese Stelle ist nicht mehr verfügbar.",
                 kind="negative",
             )
-            submit_state["is_submitting"] = False
-            update_submit_button()
+            fail_submit()
             return
         except ValidationError as error:
             notify(_application_validation_message(error), kind="negative")
-            submit_state["is_submitting"] = False
-            update_submit_button()
-            return
-        except ValueError as error:
-            notify(_application_value_error_message(error), kind="negative")
-            submit_state["is_submitting"] = False
-            update_submit_button()
+            fail_submit()
             return
         except Exception:
             _logger.exception("Failed to submit application")
@@ -145,12 +184,10 @@ def render_application_form(
                 "Die Bewerbung konnte nicht abgeschickt werden. Bitte versuche es später erneut.",
                 kind="negative",
             )
-            submit_state["is_submitting"] = False
-            update_submit_button()
+            fail_submit()
             return
 
-        submit_state["is_submitting"] = False
-        submit_state["is_submitted"] = True
+        submit_state.complete()
         if upload is not None:
             upload.disable()
         additional_info_input.disable()
@@ -193,24 +230,14 @@ def render_application_form(
 
 def _submit_application(
     *,
-    posting: JobPostingRead,
-    filename: str,
-    content: bytes,
+    posting_id: int,
+    resume_upload: ResumeUpload,
     additional_info: str | None,
     candidate_id: int,
 ) -> ApplicationRead:
-    posting_id = _valid_posting_id(posting)
-    if posting_id is None:
-        raise ValueError("invalid_job_posting")
-
     application_data = ApplicationCreate(
         job_posting_id=posting_id,
         additional_info_text=additional_info,
-    )
-    resume_upload = ResumeUpload(
-        filename=filename,
-        content=content,
-        content_type="application/pdf",
     )
     with get_session() as session:
         return _application_service.submit(
@@ -230,22 +257,32 @@ def _valid_posting_id(posting: JobPostingRead) -> int | None:
 
 
 def _application_validation_message(error: ValidationError) -> str:
-    message = str(error)
-    if "content_type" in message or "PDF" in message:
-        return "Bitte lade deinen Lebenslauf als PDF hoch."
-    if "candidate_id" in message:
-        return "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
-    if "published" in message:
-        return "Diese Stelle ist nicht mehr für Bewerbungen geöffnet."
-    if "already applied" in message:
-        return "Du hast dich bereits auf diese Stelle beworben."
-    return "Die Bewerbung konnte nicht validiert werden."
+    return _APPLICATION_VALIDATION_MESSAGES.get(
+        error.code,
+        "Die Bewerbung konnte nicht validiert werden.",
+    )
 
 
-def _application_value_error_message(error: ValueError) -> str:
-    if str(error) == "invalid_job_posting":
-        return "Diese Stelle kann nicht für eine Bewerbung verwendet werden."
-    return "Die Bewerbung konnte nicht abgeschickt werden."
+def _resume_upload_error_message(
+    filename: str,
+    content_type: str,
+    content: bytes,
+) -> str | None:
+    if len(content) > MAX_RESUME_UPLOAD_BYTES:
+        return (
+            "Bitte lade eine PDF-Datei bis "
+            f"{format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
+        )
+    if not content or not _is_pdf_upload(filename, content_type, content):
+        return "Bitte lade eine PDF-Datei hoch."
+    return None
+
+
+def _rejected_upload_message() -> str:
+    return (
+        "Die Datei konnte nicht akzeptiert werden. Bitte lade eine "
+        f"PDF-Datei bis {format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
+    )
 
 
 async def _read_upload_file(event: events.UploadEventArguments) -> tuple[str, str, bytes]:

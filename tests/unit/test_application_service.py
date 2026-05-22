@@ -3,14 +3,24 @@ from types import SimpleNamespace
 
 import pytest
 
-from easyhire.services import ApplicationCreate, ApplicationService, ResumeUpload
+from easyhire.db.models.job_posting import JOB_STATUS_DRAFT, JOB_STATUS_PUBLISHED
+from easyhire.services import (
+    APPLICATION_ERROR_DUPLICATE_APPLICATION,
+    APPLICATION_ERROR_EMPTY_RESUME,
+    APPLICATION_ERROR_UNPUBLISHED_JOB,
+    ApplicationCreate,
+    ApplicationService,
+    ResumeUpload,
+)
 from easyhire.services.exceptions import ValidationError
+
+_MISSING = object()
 
 
 def test_application_rejects_empty_resume() -> None:
     service = ApplicationService()
 
-    with pytest.raises(ValidationError, match="resume PDF content"):
+    with pytest.raises(ValidationError, match="resume PDF content") as error:
         service.submit(
             object(),
             ApplicationCreate(job_posting_id=1),
@@ -21,6 +31,62 @@ def test_application_rejects_empty_resume() -> None:
             ),
             candidate_id=1,
         )
+
+    assert error.value.code == APPLICATION_ERROR_EMPTY_RESUME
+
+
+def test_application_rejects_unpublished_job_with_error_code() -> None:
+    service = ApplicationService(
+        application_repository=_FakeApplicationRepository(),
+        job_posting_service=_FakeJobPostingService(status=JOB_STATUS_DRAFT),
+    )
+
+    with pytest.raises(ValidationError, match="job posting must be published") as error:
+        service.submit(
+            object(),
+            ApplicationCreate(job_posting_id=1),
+            _resume_upload(),
+            candidate_id=1,
+        )
+
+    assert error.value.code == APPLICATION_ERROR_UNPUBLISHED_JOB
+
+
+def test_application_rejects_duplicate_submission_with_error_code() -> None:
+    service = ApplicationService(
+        application_repository=_FakeApplicationRepository(has_existing_application=True),
+        job_posting_service=_FakeJobPostingService(),
+    )
+
+    with pytest.raises(ValidationError, match="already applied") as error:
+        service.submit(
+            object(),
+            ApplicationCreate(job_posting_id=1),
+            _resume_upload(),
+            candidate_id=1,
+        )
+
+    assert error.value.code == APPLICATION_ERROR_DUPLICATE_APPLICATION
+
+
+def test_application_removes_saved_resume_when_persistence_fails(tmp_path) -> None:
+    service = ApplicationService(
+        application_repository=_FailingCreateRepository(),
+        job_posting_service=_FakeJobPostingService(),
+        resume_text_extractor=lambda _content: "Python SQLModel",
+        resume_scorer=lambda _resume_text, _job_text: 90,
+        upload_dir=tmp_path,
+    )
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        service.submit(
+            object(),
+            ApplicationCreate(job_posting_id=1),
+            _resume_upload(),
+            candidate_id=1,
+        )
+
+    assert list(tmp_path.glob("*.pdf")) == []
 
 
 def test_dashboard_rows_sort_by_match_score_then_earliest_submission() -> None:
@@ -52,7 +118,44 @@ def test_dashboard_rows_sort_by_lowest_match_score_then_earliest_submission() ->
     assert [row.id for row in rows] == [1, 2, 3, 4]
 
 
+def test_dashboard_detail_row_uses_shared_missing_data_labels() -> None:
+    service = ApplicationService(
+        application_repository=_FakeApplicationRepository(
+            detail_record=_dashboard_record(
+                id=5,
+                match_score=None,
+                submitted_at=datetime(2026, 5, 13, tzinfo=timezone.utc),
+                candidate_name=None,
+                candidate_email=None,
+                job_posting_title=None,
+                additional_info_text="Available soon.",
+            ),
+        ),
+    )
+
+    row = service.get_dashboard_detail_row(object(), 5)
+
+    assert row.candidate_name == "Unbekannt"
+    assert row.candidate_email == "Unbekannt"
+    assert row.job_posting_title == "Unbekannte Stelle"
+    assert row.additional_info_text == "Available soon."
+
+
 class _FakeApplicationRepository:
+    def __init__(
+        self,
+        *,
+        has_existing_application: bool = False,
+        detail_record=None,
+    ) -> None:
+        self._has_existing_application = has_existing_application
+        self._detail_record = detail_record
+
+    def get_all(self, session, *, job_posting_id=None, candidate_id=None):
+        if self._has_existing_application:
+            return [object()]
+        return []
+
     def get_dashboard_rows(self, session, *, job_posting_id=None):
         return [
             _dashboard_record(
@@ -77,24 +180,68 @@ class _FakeApplicationRepository:
             ),
         ]
 
+    def get_dashboard_row_detail(self, session, application_id):
+        return self._detail_record
+
+
+class _FailingCreateRepository(_FakeApplicationRepository):
+    def create(self, *args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+
+class _FakeJobPostingService:
+    def __init__(self, *, status: str = JOB_STATUS_PUBLISHED) -> None:
+        self._status = status
+
+    def get(self, session, job_posting_id):
+        return SimpleNamespace(
+            id=job_posting_id,
+            status=self._status,
+            description="Python services",
+            requirements_text="SQLModel testing",
+        )
+
+
+def _resume_upload() -> ResumeUpload:
+    return ResumeUpload(
+        filename="resume.pdf",
+        content=b"%PDF-1.7\nfake",
+        content_type="application/pdf",
+    )
+
 
 def _dashboard_record(
     *,
     id: int,
     match_score: int | None,
     submitted_at: datetime,
+    candidate_name=_MISSING,
+    candidate_email=_MISSING,
+    job_posting_title=_MISSING,
+    additional_info_text: str | None = None,
 ):
     return SimpleNamespace(
         id=id,
         candidate_id=id,
-        candidate_name=f"Candidate {id}",
-        candidate_email=f"candidate{id}@example.com",
+        candidate_name=(
+            candidate_name if candidate_name is not _MISSING else f"Candidate {id}"
+        ),
+        candidate_email=(
+            candidate_email
+            if candidate_email is not _MISSING
+            else f"candidate{id}@example.com"
+        ),
         candidate_phone=None,
         candidate_linkedin_url=None,
         job_posting_id=1,
-        job_posting_title="Backend Engineer",
+        job_posting_title=(
+            job_posting_title
+            if job_posting_title is not _MISSING
+            else "Backend Engineer"
+        ),
         resume_original_filename=f"resume-{id}.pdf",
         resume_uploaded_at=submitted_at,
+        additional_info_text=additional_info_text,
         match_score=match_score,
         status="submitted",
         submitted_at=submitted_at,

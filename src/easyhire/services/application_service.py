@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import uuid
 from pathlib import Path
 
@@ -36,6 +37,15 @@ _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
 _UNKNOWN_LABEL = "Unbekannt"
 _UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
+
+APPLICATION_ERROR_INVALID_CANDIDATE = "application.invalid_candidate"
+APPLICATION_ERROR_INVALID_RESUME_TYPE = "application.invalid_resume_type"
+APPLICATION_ERROR_EMPTY_RESUME = "application.empty_resume"
+APPLICATION_ERROR_UNPUBLISHED_JOB = "application.unpublished_job"
+APPLICATION_ERROR_DUPLICATE_APPLICATION = "application.duplicate_application"
+
+ResumeTextExtractor = Callable[[bytes], str | None]
+ResumeScorer = Callable[[str, str], int | None]
 
 
 def _sort_by_match_score_then_submitted_at(
@@ -80,9 +90,15 @@ class ApplicationService:
         self,
         application_repository: ApplicationRepository | None = None,
         job_posting_service: JobPostingService | None = None,
+        resume_text_extractor: ResumeTextExtractor | None = None,
+        resume_scorer: ResumeScorer | None = None,
+        upload_dir: Path | None = None,
     ) -> None:
         self._repository = application_repository or ApplicationRepository()
         self._job_posting_service = job_posting_service or JobPostingService()
+        self._resume_text_extractor = resume_text_extractor or extract_pdf_text
+        self._resume_scorer = resume_scorer or MatchingService.score_resume
+        self._upload_dir = upload_dir or _UPLOAD_DIR
 
     def submit(
         self,
@@ -92,34 +108,18 @@ class ApplicationService:
         *,
         candidate_id: int,
     ) -> ApplicationRead:
-        if not is_positive_int(candidate_id):
-            raise ValidationError("candidate_id must be a positive integer")
-        if resume_upload.content_type != "application/pdf":
-            raise ValidationError("resume content_type must be 'application/pdf'")
-        if not resume_upload.content:
-            raise ValidationError("resume PDF content must not be empty")
-
-        # Let NotFoundError propagate when the target posting does not exist.
-        posting = self._job_posting_service.get(session, data.job_posting_id)
-        if posting.status != JOB_STATUS_PUBLISHED:
-            raise ValidationError("job posting must be published")
-        existing_applications = self._repository.get_all(
+        self._validate_submission(candidate_id, resume_upload)
+        posting = self._require_published_posting(session, data.job_posting_id)
+        self._ensure_candidate_has_not_applied(
             session,
             job_posting_id=data.job_posting_id,
             candidate_id=candidate_id,
         )
-        if existing_applications:
-            raise ValidationError("candidate has already applied to this job posting")
 
-        _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        storage_path = _UPLOAD_DIR / f"{uuid.uuid4().hex}.pdf"
-        storage_path.write_bytes(resume_upload.content)
-
+        storage_path = self._store_resume_pdf(resume_upload.content)
         try:
-            extracted = extract_pdf_text(resume_upload.content)
-            job_text = f"{posting.description}\n{posting.requirements_text}"
-            score = MatchingService.score_resume(extracted or "", job_text)
-
+            extracted = self._resume_text_extractor(resume_upload.content)
+            score = self._score_resume(extracted, posting)
             application = self._repository.create(
                 session,
                 candidate_id=candidate_id,
@@ -232,7 +232,10 @@ class ApplicationService:
             )
 
         return ApplicationResumeFile(
-            path=_resolve_resume_storage_path(application.resume_storage_path),
+            path=_resolve_resume_storage_path(
+                application.resume_storage_path,
+                upload_dir=self._upload_dir,
+            ),
             filename=application.resume_original_filename,
             media_type=application.resume_mime_type,
         )
@@ -260,47 +263,97 @@ class ApplicationService:
             raise NotFoundError(f"Application {application_id} not found")
         return self._to_read(updated)
 
+    def _validate_submission(
+        self,
+        candidate_id: int,
+        resume_upload: ResumeUpload,
+    ) -> None:
+        if not is_positive_int(candidate_id):
+            raise ValidationError(
+                "candidate_id must be a positive integer",
+                code=APPLICATION_ERROR_INVALID_CANDIDATE,
+            )
+        if resume_upload.content_type != "application/pdf":
+            raise ValidationError(
+                "resume content_type must be 'application/pdf'",
+                code=APPLICATION_ERROR_INVALID_RESUME_TYPE,
+            )
+        if not resume_upload.content:
+            raise ValidationError(
+                "resume PDF content must not be empty",
+                code=APPLICATION_ERROR_EMPTY_RESUME,
+            )
+
+    def _require_published_posting(self, session: Session, job_posting_id: int):
+        # Let NotFoundError propagate when the target posting does not exist.
+        posting = self._job_posting_service.get(session, job_posting_id)
+        if posting.status != JOB_STATUS_PUBLISHED:
+            raise ValidationError(
+                "job posting must be published",
+                code=APPLICATION_ERROR_UNPUBLISHED_JOB,
+            )
+        return posting
+
+    def _ensure_candidate_has_not_applied(
+        self,
+        session: Session,
+        *,
+        job_posting_id: int,
+        candidate_id: int,
+    ) -> None:
+        existing_applications = self._repository.get_all(
+            session,
+            job_posting_id=job_posting_id,
+            candidate_id=candidate_id,
+        )
+        if existing_applications:
+            raise ValidationError(
+                "candidate has already applied to this job posting",
+                code=APPLICATION_ERROR_DUPLICATE_APPLICATION,
+            )
+
+    def _store_resume_pdf(self, content: bytes) -> Path:
+        self._upload_dir.mkdir(parents=True, exist_ok=True)
+        storage_path = self._upload_dir / f"{uuid.uuid4().hex}.pdf"
+        storage_path.write_bytes(content)
+        return storage_path
+
+    def _score_resume(self, extracted_text: str | None, posting) -> int | None:
+        job_text = f"{posting.description}\n{posting.requirements_text}"
+        return self._resume_scorer(extracted_text or "", job_text)
+
     @staticmethod
     def _to_read(application) -> ApplicationRead:
         return ApplicationRead.model_validate(application, from_attributes=True)
 
     @staticmethod
+    def _dashboard_row_data(record) -> dict[str, object]:
+        return {
+            "id": record.id,
+            "candidate_id": record.candidate_id,
+            "candidate_name": record.candidate_name or _UNKNOWN_LABEL,
+            "candidate_email": record.candidate_email or _UNKNOWN_LABEL,
+            "candidate_phone": record.candidate_phone,
+            "candidate_linkedin_url": record.candidate_linkedin_url,
+            "job_posting_id": record.job_posting_id,
+            "job_posting_title": record.job_posting_title or _UNKNOWN_JOB_LABEL,
+            "resume_original_filename": record.resume_original_filename,
+            "resume_uploaded_at": record.resume_uploaded_at,
+            "match_score": record.match_score,
+            "status": record.status,
+            "submitted_at": record.submitted_at,
+            "updated_at": record.updated_at,
+        }
+
+    @staticmethod
     def _to_dashboard_row(record) -> ApplicationDashboardRow:
-        return ApplicationDashboardRow(
-            id=record.id,
-            candidate_id=record.candidate_id,
-            candidate_name=record.candidate_name or _UNKNOWN_LABEL,
-            candidate_email=record.candidate_email or _UNKNOWN_LABEL,
-            candidate_phone=record.candidate_phone,
-            candidate_linkedin_url=record.candidate_linkedin_url,
-            job_posting_id=record.job_posting_id,
-            job_posting_title=record.job_posting_title or _UNKNOWN_JOB_LABEL,
-            resume_original_filename=record.resume_original_filename,
-            resume_uploaded_at=record.resume_uploaded_at,
-            match_score=record.match_score,
-            status=record.status,
-            submitted_at=record.submitted_at,
-            updated_at=record.updated_at,
-        )
+        return ApplicationDashboardRow(**ApplicationService._dashboard_row_data(record))
 
     @staticmethod
     def _to_dashboard_detail_row(record) -> ApplicationDashboardDetailRow:
         return ApplicationDashboardDetailRow(
-            id=record.id,
-            candidate_id=record.candidate_id,
-            candidate_name=record.candidate_name or _UNKNOWN_LABEL,
-            candidate_email=record.candidate_email or _UNKNOWN_LABEL,
-            candidate_phone=record.candidate_phone,
-            candidate_linkedin_url=record.candidate_linkedin_url,
-            job_posting_id=record.job_posting_id,
-            job_posting_title=record.job_posting_title or _UNKNOWN_JOB_LABEL,
-            resume_original_filename=record.resume_original_filename,
-            resume_uploaded_at=record.resume_uploaded_at,
+            **ApplicationService._dashboard_row_data(record),
             additional_info_text=record.additional_info_text,
-            match_score=record.match_score,
-            status=record.status,
-            submitted_at=record.submitted_at,
-            updated_at=record.updated_at,
         )
 
     @staticmethod
@@ -323,8 +376,12 @@ class ApplicationService:
             raise ValidationError("order must be 'asc' or 'desc'")
 
 
-def _resolve_resume_storage_path(storage_path: str) -> Path:
-    upload_dir = _UPLOAD_DIR
+def _resolve_resume_storage_path(
+    storage_path: str,
+    *,
+    upload_dir: Path | None = None,
+) -> Path:
+    upload_dir = upload_dir or _UPLOAD_DIR
     if not upload_dir.is_absolute():
         upload_dir = Path.cwd() / upload_dir
     upload_dir = upload_dir.resolve()
