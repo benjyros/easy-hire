@@ -36,6 +36,7 @@ def test_app_redirects_dashboard_without_login(monkeypatch) -> None:
     from easyhire import main as main_module
 
     monkeypatch.setattr(main_module, "create_db_and_tables", lambda: None)
+    monkeypatch.setattr(main_module, "seed_demo_data_if_empty", lambda _session: None)
 
     with TestClient(main_module.app) as client:
         response = client.get("/dashboard", follow_redirects=False)
