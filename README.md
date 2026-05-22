@@ -257,7 +257,7 @@ Recommended constraints and behavior:
 - Python 3.14
 - Git
 
-### First-time setup
+### 1. First-time setup
 
 ```bash
 git clone https://github.com/benjyros/easy-hire.git
@@ -268,41 +268,59 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Run locally
-
-NiceGUI bootstrap app:
+### 2. Configure (optional — only needed for real AI scoring)
 
 ```bash
+cp .env.example .env.local
+# Open .env.local and paste your OPENAI_API_KEY
+```
+
+The app auto-loads `.env.local` (or `.env`) at startup, so a real shell `export` is no longer required.
+
+Without an OpenAI key, EasyHire uses deterministic mock scoring and the app still works end-to-end. Set `EASYHIRE_LOG_LEVEL=DEBUG` in `.env.local` if you want to see the full OpenAI request/response payloads instead of only the summary.
+
+### 3. Start the app
+
+```bash
+source .venv/bin/activate
 uvicorn easyhire.ui_app:app --reload --app-dir src
 ```
 
-### First-start seed data
+Then open **http://127.0.0.1:8000** in your browser.
 
-On the first app start with an empty local SQLite database, EasyHire automatically seeds a small dataset so the UI is immediately usable for course review.
+*Tip: keep two terminals open — one for `uvicorn`, one for `git`/`pytest`.*
 
-Seed logins:
+### 4. Stop the app
 
-- HR manager: `nora.keller@easyhire.example`
-- Candidate: `luca.meier@easyhire.example`
-- Password for both: `easyhire-demo`
+Press `Ctrl+C` in the terminal running uvicorn.
 
-The seed creates one HR account, one candidate login for the candidate flow, additional candidate records, published job postings, and example applications with real PDF files under `data/uploads/seeded/` so the dashboard resume preview works out of the box.
+### First-run seed data
 
-Optional environment variables:
+On the first start with an empty SQLite database, EasyHire seeds demo data automatically so the UI is immediately usable for course review.
 
-```bash
-export EASYHIRE_UI_MOUNT_PATH="/"
-export EASYHIRE_UI_STORAGE_SECRET="replace-me-in-production"
-export EASYHIRE_UI_SHOW_WELCOME_MESSAGE="false"
-export OPENAI_API_KEY="sk-..."
-export EASYHIRE_OPENAI_MODEL="gpt-5-nano"
-export EASYHIRE_OPENAI_TIMEOUT_SECONDS="10"
-export EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS="900"
-```
+| Role | Email | Password |
+|---|---|---|
+| HR manager | `nora.keller@easyhire.example` | `easyhire-demo` |
+| Candidate | `luca.meier@easyhire.example` | `easyhire-demo` |
 
-If `EASYHIRE_UI_STORAGE_SECRET` is not set, the bootstrap uses a local development default so `app.storage.user` works out of the box.
-If `OPENAI_API_KEY` is not set, EasyHire uses deterministic mock scoring so the app still works without API access. Keep `gpt-5-nano` for the lowest-cost demo configuration unless a test explicitly needs another model.
-If table constraints change during development, delete the ignored local `data/sqlite/easyhire.db` before the next run so `create_all()` can create a fresh course-scope database. On the next startup, the seed data will populate the empty database again.
+The seed also creates additional candidates, published job postings, and example applications with real PDF files under `data/uploads/seeded/` so the dashboard resume preview works out of the box.
+
+**Reset the data:** delete `data/sqlite/easyhire.db` and restart the app — seeding runs again on the next launch. Seeded PDFs in `data/uploads/seeded/` are recreated; ad-hoc upload files under `data/uploads/` stay until you delete them manually.
+
+### Environment variables reference
+
+All variables are optional. Set them in `.env.local` (preferred) or `export` them in your shell.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `OPENAI_API_KEY` | *(unset)* | Enables real OpenAI scoring. Without it, the deterministic mock runs. |
+| `EASYHIRE_OPENAI_MODEL` | `gpt-5-nano` | OpenAI model used for scoring. |
+| `EASYHIRE_OPENAI_TIMEOUT_SECONDS` | `10` | HTTP timeout per OpenAI call. |
+| `EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS` | `900` | Max tokens per OpenAI response. |
+| `EASYHIRE_LOG_LEVEL` | `INFO` | Set to `DEBUG` to log full OpenAI structured outputs. |
+| `EASYHIRE_UI_STORAGE_SECRET` | dev default | Required outside local dev for `app.storage.user`. |
+| `EASYHIRE_UI_MOUNT_PATH` | `/` | NiceGUI mount path. |
+| `EASYHIRE_UI_SHOW_WELCOME_MESSAGE` | `false` | Show the NiceGUI welcome banner. |
 
 ### Daily workflow
 
@@ -310,6 +328,8 @@ If table constraints change during development, delete the ignored local `data/s
 source .venv/bin/activate
 uvicorn easyhire.ui_app:app --reload --app-dir src
 ```
+
+Stop with `Ctrl+C`.
 
 ### After `git pull`
 
@@ -319,7 +339,7 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-Someone may have updated dependencies or changed behavior.
+Dependencies or behavior may have changed.
 
 ### Adding a dependency
 
@@ -382,7 +402,10 @@ Current FastAPI documentation recommends `pwdlib` with recommended settings such
 **Q: How does the AI scoring work?**
 The uploaded resume PDF is stored in a local upload folder, its text is extracted, and `MatchingService` calculates the score. Without `OPENAI_API_KEY`, EasyHire uses a deterministic mock score and ignores obvious instruction-injection lines before keyword matching.
 
-When `OPENAI_API_KEY` is set, EasyHire uses the OpenAI Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, languages, evidence, and suspicious-instruction detection; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text is treated as untrusted candidate input and must not directly decide whether a candidate is accepted. If the OpenAI call fails, `match_score` remains `None` so HR can still review the submitted application.
+When `OPENAI_API_KEY` is set, EasyHire uses the OpenAI Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, languages, evidence, and suspicious-instruction detection; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text is treated as untrusted candidate input and must not directly decide whether a candidate is accepted. If the OpenAI call fails, the service falls back to the deterministic mock score so the application is always saved with a numeric score and HR can still review it.
+
+**Q: How do I know whether the AI or the mock scorer ran?**
+Watch the uvicorn output when an application is submitted. The matching service logs a clear line such as `Match score from OpenAI: 82` or `Match score from mock: 50`, plus OpenAI request IDs and token usage at `INFO` level. Set `EASYHIRE_LOG_LEVEL=DEBUG` to also dump the full structured `ResumeFacts` / `ResumeMatchResult` payloads.
 
 ---
 
