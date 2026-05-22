@@ -8,11 +8,9 @@ from easyhire.services import (
     APPLICATION_ERROR_RESUME_TOO_LARGE,
     APPLICATION_ERROR_UNPUBLISHED_JOB,
     ValidationError,
+    is_valid_resume_pdf_upload,
 )
-from easyhire.ui.pages.home_application_form import (
-    _application_validation_message,
-    _is_pdf_upload,
-)
+from easyhire.ui.pages.home_application_form import _application_validation_message
 
 
 @pytest.mark.parametrize(
@@ -74,4 +72,4 @@ def test_is_pdf_upload_checks_name_type_and_header(
     content: bytes,
     expected: bool,
 ) -> None:
-    assert _is_pdf_upload(filename, content_type, content) is expected
+    assert is_valid_resume_pdf_upload(filename, content_type, content) is expected

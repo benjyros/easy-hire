@@ -95,7 +95,7 @@ def register_auth_pages() -> None:
                 return
 
             notify("Login erfolgreich.", kind="positive")
-            _navigate_after_auth(
+            ui.navigate.to(
                 _post_login_redirect(redirect_path, authenticated_user.role)
             )
 
@@ -197,7 +197,7 @@ def register_auth_pages() -> None:
                 return
 
             notify("Registrierung erfolgreich.", kind="positive")
-            _navigate_after_auth(
+            ui.navigate.to(
                 _post_login_redirect(redirect_path, authenticated_user.role)
             )
 
@@ -354,10 +354,6 @@ def logout_current_user() -> None:
     _auth_service.logout()
     notify("Du wurdest abgemeldet.", kind="positive")
     ui.navigate.to("/")
-
-
-def _navigate_after_auth(redirect_to: str) -> None:
-    ui.navigate.to(redirect_to)
 
 
 def _post_login_redirect(redirect_to: str, role: str | None) -> str:

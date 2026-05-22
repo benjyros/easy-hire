@@ -148,7 +148,7 @@ def render_application_form(
         if candidate_id is None:
             return
 
-        posting_id = _valid_posting_id(posting)
+        posting_id = _valid_positive_int(posting.id)
         if posting_id is None:
             notify(
                 "Diese Stelle kann nicht für eine Bewerbung verwendet werden.",
@@ -202,7 +202,7 @@ def render_application_form(
             kind="positive",
             caption="Deine Bewerbung wurde abgeschickt.",
         )
-        ui.navigate.to(_application_success_redirect_path())
+        ui.navigate.to("/")
 
     form_classes = "eh-application-panel" if embedded else "eh-application-card"
     with ui.column().classes(form_classes):
@@ -253,14 +253,6 @@ def _submit_application(
         )
 
 
-def _application_success_redirect_path() -> str:
-    return "/"
-
-
-def _valid_posting_id(posting: JobPostingRead) -> int | None:
-    return _valid_positive_int(posting.id)
-
-
 def _application_validation_message(error: ValidationError) -> str:
     return _APPLICATION_VALIDATION_MESSAGES.get(
         error.code,
@@ -278,7 +270,7 @@ def _resume_upload_error_message(
             "Bitte lade eine PDF-Datei bis "
             f"{format_file_size_mb(MAX_RESUME_UPLOAD_BYTES)} hoch."
         )
-    if not content or not _is_pdf_upload(filename, content_type, content):
+    if not content or not is_valid_resume_pdf_upload(filename, content_type, content):
         return "Bitte lade eine PDF-Datei hoch."
     return None
 
@@ -297,11 +289,3 @@ async def _read_upload_file(event: events.UploadEventArguments) -> tuple[str, st
         upload_file.content_type or "",
         await upload_file.read(),
     )
-
-
-def _is_pdf_upload(
-    filename: str,
-    content_type: str,
-    content: bytes | None = None,
-) -> bool:
-    return is_valid_resume_pdf_upload(filename, content_type, content)

@@ -192,7 +192,7 @@ def _score_resume_with_openai(
     max_output_tokens: int,
 ) -> int | None:
     if OpenAI is None:
-        logger.warning("OpenAI package is not installed; match_score will stay None")
+        logger.warning("OpenAI package is not installed; falling back to mock scoring")
         return None
 
     try:
@@ -238,7 +238,7 @@ def _score_resume_with_openai(
             raise TypeError("Expected ResumeMatchResult structured output")
         return result.score
     except Exception:
-        logger.warning("OpenAI matching failed; match_score will stay None", exc_info=True)
+        logger.warning("OpenAI matching failed; falling back to mock scoring", exc_info=True)
         return None
 
 
@@ -259,22 +259,25 @@ class MatchingService:
     """
 
     @staticmethod
-    def score_resume(resume_text: str, job_description: str) -> int | None:
+    def score_resume(resume_text: str, job_description: str) -> int:
         """Score extracted resume text against a job description.
 
         Without ``OPENAI_API_KEY`` this uses the deterministic keyword-overlap
         heuristic. With an API key it extracts structured resume facts first,
-        then scores only those facts against the job posting.
+        then scores those facts against the job posting; if the OpenAI call
+        fails the mock heuristic is used so a score is always returned.
         """
         settings = load_settings()
-        if not settings.openai_api_key:
-            return _score_resume_with_mock(resume_text, job_description)
+        if settings.openai_api_key:
+            score = _score_resume_with_openai(
+                resume_text=resume_text,
+                job_description=job_description,
+                api_key=settings.openai_api_key,
+                model=settings.openai_model,
+                timeout_seconds=settings.openai_timeout_seconds,
+                max_output_tokens=settings.openai_max_output_tokens,
+            )
+            if score is not None:
+                return score
 
-        return _score_resume_with_openai(
-            resume_text=resume_text,
-            job_description=job_description,
-            api_key=settings.openai_api_key,
-            model=settings.openai_model,
-            timeout_seconds=settings.openai_timeout_seconds,
-            max_output_tokens=settings.openai_max_output_tokens,
-        )
+        return _score_resume_with_mock(resume_text, job_description)

@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
 from nicegui import ui
@@ -32,7 +32,7 @@ from easyhire.ui.pages.dashboard_shared import (
     valid_positive_int,
 )
 from easyhire.utils.formatting import DEFAULT_CURRENCY, format_decimal_input
-from easyhire.utils.parsing import normalize_text
+from easyhire.utils.parsing import normalize_text, parse_optional_decimal
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
@@ -504,8 +504,8 @@ def _job_form_values(posting: JobPostingRead | None) -> JobPostingFormValues:
         requirements_text=posting.requirements_text,
         responsibilities_text=posting.responsibilities_text or "",
         nice_to_have_text=posting.nice_to_have_text or "",
-        salary_min=_format_decimal_input(posting.salary_min),
-        salary_max=_format_decimal_input(posting.salary_max),
+        salary_min=format_decimal_input(posting.salary_min),
+        salary_max=format_decimal_input(posting.salary_max),
         currency=posting.currency or DEFAULT_CURRENCY,
         status=posting.status,
     )
@@ -520,26 +520,11 @@ def _parse_optional_decimal(
     label: str,
     errors: list[str],
 ) -> Decimal | None:
-    normalized = value.replace("'", "").replace(" ", "")
-    if not normalized:
-        return None
-    if "," in normalized and "." not in normalized:
-        normalized = normalized.replace(",", ".")
-
     try:
-        parsed = Decimal(normalized)
-    except (InvalidOperation, ValueError):
+        return parse_optional_decimal(value)
+    except ValueError:
         errors.append(f"{label} muss eine Zahl sein.")
         return None
-
-    if not parsed.is_finite():
-        errors.append(f"{label} muss eine Zahl sein.")
-        return None
-    return parsed
-
-
-def _format_decimal_input(value: Decimal | None) -> str:
-    return format_decimal_input(value)
 
 
 def _current_hr_user_account_id() -> int | None:

@@ -195,7 +195,7 @@ def register_home_page() -> None:
                 if (
                     apply == "1"
                     and _show_application_section_for_current_user()
-                    and _current_user_can_apply()
+                    and _current_candidate_id_from_session() is not None
                 ):
                     apply_state["visible"] = True
 
@@ -544,10 +544,6 @@ def _render_meta_item(icon: str, text: str) -> None:
     with ui.row().classes("eh-job-meta-item"):
         ui.icon(icon).classes("eh-job-meta-icon")
         ui.label(text).classes("eh-job-meta-text")
-
-
-def _current_user_can_apply() -> bool:
-    return _current_candidate_id_from_session() is not None
 
 
 def _show_application_section_for_current_user() -> bool:
