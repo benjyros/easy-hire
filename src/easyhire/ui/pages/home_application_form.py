@@ -114,7 +114,7 @@ def render_application_form(
         submit_state["is_submitting"] = True
         update_submit_button()
         try:
-            application = _submit_application(
+            _submit_application(
                 posting=posting,
                 filename=filename,
                 content=content,
@@ -158,7 +158,7 @@ def render_application_form(
         flash(
             "Bewerbung abgeschickt.",
             kind="positive",
-            caption=f"Bewerbung #{application.id} wurde gespeichert.",
+            caption="Deine Bewerbung wurde abgeschickt.",
         )
         ui.navigate.to(_application_success_redirect_path())
 
