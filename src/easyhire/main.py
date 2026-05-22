@@ -26,6 +26,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    @app.get("/api/health", include_in_schema=False)
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
     from nicegui import ui
 
     from easyhire.ui.pages.auth import register_auth_pages
