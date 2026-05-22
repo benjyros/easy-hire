@@ -36,7 +36,6 @@ def test_app_redirects_dashboard_without_login(monkeypatch) -> None:
     from easyhire import main as main_module
 
     monkeypatch.setattr(main_module, "create_db_and_tables", lambda: None)
-    monkeypatch.setattr(main_module, "seed_demo_data_if_empty", lambda _session: None)
 
     with TestClient(main_module.app) as client:
         response = client.get("/dashboard", follow_redirects=False)
@@ -73,6 +72,24 @@ def test_public_jobs_page_renders_application_controls(monkeypatch) -> None:
             await user.should_see("Lebenslauf als PDF")
             await user.should_see("Zusätzliche Informationen")
             await user.should_see("Bewerbung absenden")
+
+    asyncio.run(scenario())
+
+
+def test_public_jobs_page_handles_empty_database(monkeypatch) -> None:
+    async def scenario() -> None:
+        async with user_simulation() as user:
+            monkeypatch.setattr(home_page, "_is_home_page_registered", False)
+            monkeypatch.setattr(home_page, "_load_published_job_postings", lambda: ())
+            monkeypatch.setattr(home_page, "is_authenticated", lambda: False)
+
+            home_page.register_home_page()
+
+            await user.open("/")
+            await user.should_see("Offene Stellen")
+            await user.should_see("0")
+            await user.should_see("Aktuell keine offenen Stellen.")
+            await user.should_see("Veröffentlichte Stellen erscheinen hier.")
 
     asyncio.run(scenario())
 
@@ -167,6 +184,48 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
             await user.should_see("Available within one month.")
             user.find("Bewerbungsstatus").click()
             await user.should_see("Interview")
+
+    asyncio.run(scenario())
+
+
+def test_hr_dashboard_handles_empty_database(monkeypatch) -> None:
+    def load_dashboard_data(
+        *,
+        job_posting_id: int | None,
+        match_score_order: str,
+        submitted_at_order: str,
+        application_id: int | None,
+    ) -> dashboard_page.DashboardData:
+        return dashboard_page.DashboardData(
+            rows=[],
+            selected_row=None,
+            stats=dashboard_page.DashboardStats(
+                active_jobs=0,
+                total_applications=0,
+                shortlisted=0,
+                under_review=0,
+            ),
+            postings=[],
+        )
+
+    async def scenario() -> None:
+        async with user_simulation() as user:
+            monkeypatch.setattr(dashboard_page, "_is_dashboard_page_registered", False)
+            monkeypatch.setattr(dashboard_page, "is_authenticated", lambda: True)
+            monkeypatch.setattr(dashboard_page, "get_role", lambda: ROLE_HR_MANAGER)
+            monkeypatch.setattr(
+                dashboard_page,
+                "_load_dashboard_data",
+                load_dashboard_data,
+            )
+
+            dashboard_page.register_dashboard_page()
+
+            await user.open("/dashboard")
+            await user.should_see("Aktive Stellen")
+            await user.should_see("Bewerbungen gesamt")
+            await user.should_see("Noch keine Stellenanzeigen.")
+            await user.should_see("Erstellte Stellenanzeigen erscheinen hier.")
 
     asyncio.run(scenario())
 
