@@ -135,7 +135,7 @@ The resulting `ApplicationRead` should expose the fields needed by the UI, inclu
 
 `ApplicationDashboardRow` is a lightweight HR-dashboard table read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly. Long free-text fields such as `additional_info_text` are intentionally excluded from table rows.
 
-`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and service-level fallback labels for robustness with older local demo databases; new rows are protected by SQLite foreign-key enforcement.
+`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and neutral service-level missing-data labels for robustness with incomplete legacy local databases; new rows are protected by SQLite foreign-key enforcement.
 
 `ApplicationResumeFile` contains the server-local PDF `path`, original `filename`, and `media_type` for a single application. It is used by the protected HR dashboard preview route; pages should expose a route URL to the browser, not the raw local storage path.
 
