@@ -22,6 +22,8 @@ from easyhire.db.models.job_posting import (
     JOB_STATUS_DRAFT,
     JOB_STATUS_PUBLISHED,
 )
+from easyhire.services import JobPostingRead
+from easyhire.utils.formatting import format_salary
 from easyhire.utils.parsing import parse_positive_int as valid_positive_int
 
 DEFAULT_DASHBOARD_VIEW = "jobs"
@@ -58,6 +60,48 @@ LOCATION_TYPE_LABELS = {
     JOB_LOCATION_HYBRID: "Hybrid",
     JOB_LOCATION_ON_SITE: "Vor Ort",
 }
+
+MATCH_SCORE_ORDER_OPTIONS = {
+    "desc": "Höchster zuerst",
+    "asc": "Niedrigster zuerst",
+}
+
+SUBMITTED_AT_ORDER_OPTIONS = {
+    "asc": "Älteste zuerst",
+    "desc": "Neueste zuerst",
+}
+
+
+def format_salary_for_posting(posting: JobPostingRead) -> str | None:
+    return format_salary(posting.salary_min, posting.salary_max, posting.currency)
+
+
+def selected_sort_order(value: object, *, default: str) -> str:
+    order = str(value or "")
+    if order in VALID_SORT_ORDERS:
+        return order
+    return default
+
+
+def selected_job_status_value(value: object) -> str | None:
+    status = str(value or "")
+    if status in JOB_STATUS_LABELS:
+        return status
+    return None
+
+
+def match_quality_class(score: int | None) -> str:
+    if score is None:
+        return "pending"
+    if score >= 70:
+        return "positive"
+    if score >= 50:
+        return "warning"
+    return "negative"
+
+
+def application_resume_preview_path(application_id: int) -> str:
+    return f"/dashboard/applications/{application_id}/resume"
 
 
 def dashboard_path(
@@ -108,4 +152,13 @@ def render_job_status_badge(status: str) -> None:
     status_class = status if status in JOB_STATUS_LABELS else JOB_STATUS_DRAFT
     ui.label(JOB_STATUS_LABELS.get(status, status)).classes(
         f"eh-dashboard-job-status eh-dashboard-job-status-{status_class}"
+    )
+
+
+def render_application_status_badge(status: str) -> None:
+    status_class = (
+        status if status in APPLICATION_STATUS_LABELS else APPLICATION_STATUS_SUBMITTED
+    )
+    ui.label(APPLICATION_STATUS_LABELS.get(status, status)).classes(
+        f"eh-dashboard-status eh-dashboard-status-{status_class}"
     )

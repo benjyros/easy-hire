@@ -2,22 +2,16 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 
-from nicegui import events, ui
+from nicegui import ui
 
 from easyhire.core.session_state import get_candidate_id, get_role, is_authenticated
 from easyhire.db.models.user_account import ROLE_CANDIDATE
 from easyhire.db.session import get_session
 from easyhire.services import (
-    ApplicationCreate,
-    ApplicationRead,
-    ApplicationService,
     JobPostingRead,
     JobPostingService,
-    NotFoundError,
-    ResumeUpload,
-    ValidationError,
 )
-from easyhire.ui.components import action_button, easyhire_brand, flash, notify
+from easyhire.ui.components import action_button, easyhire_brand, notify
 from easyhire.ui.pages.auth import (
     auth_login_path,
     auth_register_path,
@@ -27,23 +21,19 @@ from easyhire.ui.pages.auth import (
 from easyhire.ui.pages.dashboard_shared import (
     EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
     LOCATION_TYPE_LABELS as _LOCATION_TYPE_LABELS,
+    format_salary_for_posting,
 )
+from easyhire.ui.pages.home_application_form import render_application_form
 from easyhire.ui.theme import apply_theme
-from easyhire.utils.formatting import (
-    format_date,
-    format_file_size_mb,
-    format_salary,
-)
+from easyhire.utils.formatting import format_date
 from easyhire.utils.parsing import parse_positive_int as _valid_positive_int
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
-_application_service = ApplicationService()
 _is_home_page_registered = False
 
 _ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
 _ALL_LOCATIONS_LABEL = "Alle Standorte"
-_MAX_RESUME_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
@@ -205,7 +195,7 @@ def register_home_page() -> None:
                 if (
                     apply == "1"
                     and _show_application_section_for_current_user()
-                    and _current_user_can_apply(initial_posting)
+                    and _current_user_can_apply()
                 ):
                     apply_state["visible"] = True
 
@@ -374,7 +364,7 @@ def _render_job_card(
             with ui.row().classes("eh-job-meta"):
                 _render_meta_item("location_on", _format_location(posting))
                 _render_meta_item("business_center", _format_employment_type(posting))
-                salary = _format_salary(posting)
+                salary = format_salary_for_posting(posting)
                 if salary:
                     _render_meta_item("attach_money", salary)
 
@@ -406,7 +396,11 @@ def _render_job_detail_page(
         )
 
         if show_application_section and is_application_visible:
-            _render_application_form(posting, embedded=True)
+            render_application_form(
+                posting,
+                resolve_candidate_id=_current_candidate_id_for_application,
+                embedded=True,
+            )
 
 
 def _render_job_detail_missing() -> None:
@@ -467,7 +461,7 @@ def _render_job_overview(posting: JobPostingRead) -> None:
             _render_overview_item(
                 "attach_money",
                 "Salär",
-                _format_salary(posting) or "Nicht angegeben",
+                format_salary_for_posting(posting) or "Nicht angegeben",
             )
             _render_overview_item(
                 "schedule",
@@ -546,242 +540,13 @@ def _detail_items(body: str) -> tuple[str, ...]:
     return tuple(items) or (body.strip(),)
 
 
-def _render_application_form(posting: JobPostingRead, *, embedded: bool = False) -> None:
-    uploaded_resume: dict[str, bytes | str | None] = {
-        "filename": None,
-        "content": None,
-        "content_type": None,
-    }
-    additional_info_input = None
-    submit_button = None
-    upload = None
-    submit_state = {
-        "is_submitting": False,
-        "is_submitted": False,
-    }
-
-    def clear_uploaded_resume() -> None:
-        uploaded_resume.update(filename=None, content=None, content_type=None)
-
-    def update_submit_button() -> None:
-        if submit_button is None:
-            return
-        if submit_state["is_submitting"] or submit_state["is_submitted"]:
-            submit_button.disable()
-            return
-        submit_button.enable()
-
-    async def handle_upload(event: events.UploadEventArguments) -> None:
-        filename, content_type, content = await _read_upload_file(event)
-        if len(content) > _MAX_RESUME_UPLOAD_BYTES:
-            clear_uploaded_resume()
-            if upload is not None:
-                upload.reset()
-            notify(
-                (
-                    "Bitte lade eine PDF-Datei bis "
-                    f"{_format_file_size(_MAX_RESUME_UPLOAD_BYTES)} hoch."
-                ),
-                kind="negative",
-            )
-            return
-        if not content or not _is_pdf_upload(filename, content_type, content):
-            clear_uploaded_resume()
-            if upload is not None:
-                upload.reset()
-            notify("Bitte lade eine PDF-Datei hoch.", kind="negative")
-            return
-
-        uploaded_resume.update(
-            filename=filename,
-            content=content,
-            content_type="application/pdf",
-        )
-        notify(f"{filename} wurde ausgewählt.", kind="positive")
-
-    def handle_rejected(_: object) -> None:
-        clear_uploaded_resume()
-        if upload is not None:
-            upload.reset()
-        notify(
-            (
-                "Die Datei konnte nicht akzeptiert werden. Bitte lade eine "
-                f"PDF-Datei bis {_format_file_size(_MAX_RESUME_UPLOAD_BYTES)} hoch."
-            ),
-            kind="negative",
-        )
-
-    def handle_submit() -> None:
-        assert additional_info_input is not None
-
-        if submit_state["is_submitting"] or submit_state["is_submitted"]:
-            return
-
-        candidate_id = _current_candidate_id_for_application(posting)
-        if candidate_id is None:
-            return
-
-        filename = uploaded_resume["filename"]
-        content = uploaded_resume["content"]
-        if not isinstance(filename, str) or not isinstance(content, bytes) or not content:
-            notify("Bitte lade deinen Lebenslauf als PDF hoch.", kind="negative")
-            return
-
-        additional_info = (additional_info_input.value or "").strip() or None
-
-        submit_state["is_submitting"] = True
-        update_submit_button()
-        try:
-            application = _submit_application(
-                posting=posting,
-                filename=filename,
-                content=content,
-                additional_info=additional_info,
-                candidate_id=candidate_id,
-            )
-        except NotFoundError:
-            notify(
-                "Diese Stelle ist nicht mehr verfügbar.",
-                kind="negative",
-            )
-            submit_state["is_submitting"] = False
-            update_submit_button()
-            return
-        except ValidationError as error:
-            notify(_application_validation_message(error), kind="negative")
-            submit_state["is_submitting"] = False
-            update_submit_button()
-            return
-        except ValueError as error:
-            notify(_application_value_error_message(error), kind="negative")
-            submit_state["is_submitting"] = False
-            update_submit_button()
-            return
-        except Exception:
-            _logger.exception("Failed to submit application")
-            notify(
-                "Die Bewerbung konnte nicht abgeschickt werden. Bitte versuche es später erneut.",
-                kind="negative",
-            )
-            submit_state["is_submitting"] = False
-            update_submit_button()
-            return
-
-        submit_state["is_submitting"] = False
-        submit_state["is_submitted"] = True
-        if upload is not None:
-            upload.disable()
-        additional_info_input.disable()
-        update_submit_button()
-        flash(
-            "Bewerbung abgeschickt.",
-            kind="positive",
-            caption=f"Bewerbung #{application.id} wurde gespeichert.",
-        )
-        ui.navigate.to(_application_success_redirect_path())
-
-    form_classes = "eh-application-panel" if embedded else "eh-application-card"
-    with ui.column().classes(form_classes):
-        ui.label("Bewerbung einreichen").classes("eh-h3")
-
-        upload = ui.upload(
-            label="Lebenslauf als PDF",
-            auto_upload=True,
-            max_files=1,
-            max_file_size=_MAX_RESUME_UPLOAD_BYTES,
-            on_upload=handle_upload,
-            on_rejected=handle_rejected,
-        ).classes("eh-upload w-full")
-        upload.props("accept=.pdf,application/pdf")
-
-        with ui.column().classes("eh-application-field"):
-            ui.label("Zusätzliche Informationen").classes("eh-field-label")
-            additional_info_input = ui.textarea(
-                placeholder="Optionale Hinweise für das Recruiting-Team",
-            ).classes("eh-input eh-textarea-input w-full")
-            additional_info_input.props("outlined autogrow")
-
-        with ui.row().classes("eh-application-actions"):
-            submit_button = action_button(
-                "Bewerbung absenden",
-                icon="send",
-                on_click=handle_submit,
-            )
-
-
-def _submit_application(
-    *,
-    posting: JobPostingRead,
-    filename: str,
-    content: bytes,
-    additional_info: str | None,
-    candidate_id: int,
-) -> ApplicationRead:
-    posting_id = _valid_posting_id(posting)
-    if posting_id is None:
-        raise ValueError("invalid_job_posting")
-
-    application_data = ApplicationCreate(
-        job_posting_id=posting_id,
-        additional_info_text=additional_info,
-    )
-    resume_upload = ResumeUpload(
-        filename=filename,
-        content=content,
-        content_type="application/pdf",
-    )
-    with get_session() as session:
-        return _application_service.submit(
-            session,
-            application_data,
-            resume_upload,
-            candidate_id=candidate_id,
-        )
-
-
-def _application_success_redirect_path() -> str:
-    return "/"
-
-
-def _valid_posting_id(posting: JobPostingRead) -> int | None:
-    return _valid_positive_int(posting.id)
-
-
-def _application_validation_message(error: ValidationError) -> str:
-    message = str(error)
-    if "content_type" in message or "PDF" in message:
-        return "Bitte lade deinen Lebenslauf als PDF hoch."
-    if "candidate_id" in message:
-        return "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an."
-    if "published" in message:
-        return "Diese Stelle ist nicht mehr für Bewerbungen geöffnet."
-    if "already applied" in message:
-        return "Du hast dich bereits auf diese Stelle beworben."
-    return "Die Bewerbung konnte nicht validiert werden."
-
-
-def _application_value_error_message(error: ValueError) -> str:
-    if str(error) == "invalid_job_posting":
-        return "Diese Stelle kann nicht für eine Bewerbung verwendet werden."
-    return "Die Bewerbung konnte nicht abgeschickt werden."
-
-
-async def _read_upload_file(event: events.UploadEventArguments) -> tuple[str, str, bytes]:
-    upload_file = event.file
-    return (
-        upload_file.name or "",
-        upload_file.content_type or "",
-        await upload_file.read(),
-    )
-
-
 def _render_meta_item(icon: str, text: str) -> None:
     with ui.row().classes("eh-job-meta-item"):
         ui.icon(icon).classes("eh-job-meta-icon")
         ui.label(text).classes("eh-job-meta-text")
 
 
-def _current_user_can_apply(posting: JobPostingRead | None = None) -> bool:
+def _current_user_can_apply() -> bool:
     return _current_candidate_id_from_session() is not None
 
 
@@ -882,17 +647,6 @@ def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) ->
     return path
 
 
-def _is_pdf_upload(
-    filename: str,
-    content_type: str,
-    content: bytes | None = None,
-) -> bool:
-    has_pdf_name = filename.lower().endswith(".pdf")
-    has_pdf_type = content_type.lower() == "application/pdf"
-    has_pdf_header = content is None or content.startswith(b"%PDF-")
-    return (has_pdf_name or has_pdf_type) and has_pdf_header
-
-
 def _format_location(posting: JobPostingRead) -> str:
     location_type = _LOCATION_TYPE_LABELS.get(posting.location_type)
     if location_type and location_type.lower() not in posting.location.lower():
@@ -902,14 +656,6 @@ def _format_location(posting: JobPostingRead) -> str:
 
 def _format_employment_type(posting: JobPostingRead) -> str:
     return _EMPLOYMENT_TYPE_LABELS.get(posting.employment_type, posting.employment_type)
-
-
-def _format_salary(posting: JobPostingRead) -> str | None:
-    return format_salary(posting.salary_min, posting.salary_max, posting.currency)
-
-
-def _format_file_size(size_bytes: int) -> str:
-    return format_file_size_mb(size_bytes)
 
 
 def _format_posted_date(published_at: datetime | None) -> str:
