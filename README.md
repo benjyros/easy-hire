@@ -390,7 +390,7 @@ On the first start with an empty SQLite database, EasyHire seeds demo data autom
 | HR manager | `nora.keller@easyhire.example` | `easyhire-demo` |
 | Candidate | `luca.meier@easyhire.example` | `easyhire-demo` |
 
-The seed also creates additional candidates, published job postings, and example applications with real PDF files under `data/uploads/seeded/` so the dashboard resume preview works out of the box.
+The seed also creates additional candidates, published job postings, and example applications with real PDF files under `data/uploads/seeded/` so the dashboard resume preview works out of the box. One seeded resume intentionally contains white, visually hidden instruction text so the HR dashboard can demonstrate that suspicious resume instructions are detected but not followed.
 
 **Reset the data:** delete `data/sqlite/easyhire.db` and restart the app — seeding runs again on the next launch. Seeded PDFs in `data/uploads/seeded/` are recreated; ad-hoc upload files under `data/uploads/` stay until you delete them manually.
 
