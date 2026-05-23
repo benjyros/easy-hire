@@ -1,3 +1,7 @@
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
 import pytest
 
 from easyhire.services import (
@@ -10,7 +14,11 @@ from easyhire.services import (
     ValidationError,
     is_valid_resume_pdf_upload,
 )
-from easyhire.ui.pages.home_application_form import _application_validation_message
+from easyhire.ui.pages import home_application_form
+from easyhire.ui.pages.home_application_form import (
+    _application_validation_message,
+    _submit_application,
+)
 
 
 @pytest.mark.parametrize(
@@ -73,3 +81,62 @@ def test_is_pdf_upload_checks_name_type_and_header(
     expected: bool,
 ) -> None:
     assert is_valid_resume_pdf_upload(filename, content_type, content) is expected
+
+
+def test_submit_application_helper_calls_application_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_session = object()
+    fake_service = _RecordingApplicationService()
+    resume_upload = SimpleNamespace(
+        filename="resume.pdf",
+        content=b"%PDF-1.7\n",
+        content_type="application/pdf",
+    )
+
+    @contextmanager
+    def fake_get_session():
+        yield fake_session
+
+    monkeypatch.setattr(home_application_form, "get_session", fake_get_session)
+    monkeypatch.setattr(home_application_form, "_application_service", fake_service)
+
+    result = _submit_application(
+        posting_id=123,
+        resume_upload=resume_upload,
+        additional_info="Available soon.",
+        candidate_id=456,
+    )
+
+    assert result.id == 99
+    assert fake_service.submitted["session"] is fake_session
+    assert fake_service.submitted["data"].job_posting_id == 123
+    assert fake_service.submitted["data"].additional_info_text == "Available soon."
+    assert fake_service.submitted["resume_upload"] is resume_upload
+    assert fake_service.submitted["candidate_id"] == 456
+
+
+class _RecordingApplicationService:
+    def __init__(self) -> None:
+        self.submitted = {}
+
+    def submit(self, session, data, resume_upload, *, candidate_id):
+        self.submitted = {
+            "session": session,
+            "data": data,
+            "resume_upload": resume_upload,
+            "candidate_id": candidate_id,
+        }
+        now = datetime(2026, 5, 23, tzinfo=timezone.utc)
+        return SimpleNamespace(
+            id=99,
+            candidate_id=candidate_id,
+            job_posting_id=data.job_posting_id,
+            resume_original_filename=resume_upload.filename,
+            resume_uploaded_at=now,
+            additional_info_text=data.additional_info_text,
+            match_score=88,
+            status="submitted",
+            submitted_at=now,
+            updated_at=now,
+        )

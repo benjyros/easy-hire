@@ -98,7 +98,7 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
+| `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score and compact match metadata, returns the result |
 | `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
 | `list_dashboard_rows(session, job_posting_id, sort_by, order, submitted_at_order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
@@ -139,11 +139,11 @@ The candidate identity for `submit()` is resolved from the authenticated session
 
 `ApplicationService.submit()` is the canonical validation point for resume uploads. It rejects empty uploads, non-PDF uploads, and PDFs larger than the configured maximum upload size before writing files or calculating scores. The UI may perform the same checks early for immediate feedback, but persisted behavior must not depend on UI-only validation.
 
-The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, and basic resume metadata if required.
+The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, compact match metadata, and basic resume metadata if required.
 
 `ApplicationDashboardRow` is a lightweight HR-dashboard table read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly. Long free-text fields such as `additional_info_text` are intentionally excluded from table rows.
 
-`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and neutral service-level missing-data labels for robustness with incomplete legacy local databases; new rows are protected by SQLite foreign-key enforcement.
+`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text`, `match_source`, `match_reasoning_summary`, `match_evidence_text`, and `match_suspicious_instructions_detected` for the selected application detail view. HR-facing matching text such as `match_reasoning_summary` and `match_evidence_text` should be stored in German, while technical JSON field names remain English. Dashboard repository reads use outer joins and neutral service-level missing-data labels for robustness with incomplete legacy local databases; new rows are protected by SQLite foreign-key enforcement.
 
 `ApplicationResumeFile` contains the server-local PDF `path`, original `filename`, and `media_type` for a single application. It is used by the protected HR dashboard preview route; pages should expose a route URL to the browser, not the raw local storage path.
 
@@ -169,12 +169,15 @@ Each method takes a `Session` as the first argument; NiceGUI pages obtain it fro
 | Method | Input | Returns | Description |
 |---|---|---|---|
 | `score_resume(resume_text, job_description)` | `str`, `str` | `int \| None` | Compare extracted resume text with the job description and return match score (0–100), or `None` if real scoring cannot complete |
+| `score_resume_detailed(resume_text, job_description)` | `str`, `str` | `ResumeMatch` | Return score plus source, reasoning summary, evidence snippets, and suspicious-instruction flag for persistence |
 
 ### Signature
 
 ```python
 @staticmethod
 def score_resume(resume_text: str, job_description: str) -> int | None: ...
+@staticmethod
+def score_resume_detailed(resume_text: str, job_description: str) -> ResumeMatch: ...
 ```
 
 ### Notes
@@ -185,6 +188,7 @@ def score_resume(resume_text: str, job_description: str) -> int | None: ...
 - The default OpenAI model is `gpt-5-nano`; override it with `EASYHIRE_OPENAI_MODEL`
 - OpenAI calls use `store=False`, minimal reasoning, and a bounded `EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS` value
 - Returns an integer in range `0–100`, or `None` when OpenAI scoring fails so `applications.match_score` can remain unset
+- `score_resume_detailed()` is used by `ApplicationService.submit()` so HR can see whether the score came from `openai`, `mock`, or `unavailable`, plus a short German reasoning summary and German evidence snippets when available
 - Resume text must be extracted from the uploaded PDF before this service is called
 - Called by `ApplicationService.submit()` — not called directly from UI
 

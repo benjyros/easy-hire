@@ -2,6 +2,11 @@ import logging
 
 from nicegui import ui
 
+from easyhire.db.models.application import (
+    MATCH_SOURCE_MOCK,
+    MATCH_SOURCE_OPENAI,
+    MATCH_SOURCE_UNAVAILABLE,
+)
 from easyhire.db.session import get_session
 from easyhire.services import (
     ApplicationDashboardDetailRow,
@@ -26,6 +31,12 @@ from easyhire.utils.formatting import (
 
 _logger = logging.getLogger(__name__)
 _application_service = ApplicationService()
+
+_MATCH_SOURCE_LABELS = {
+    MATCH_SOURCE_OPENAI: "OpenAI",
+    MATCH_SOURCE_MOCK: "Mock-Scoring",
+    MATCH_SOURCE_UNAVAILABLE: "Nicht verfügbar",
+}
 
 
 def render_applicant_detail_page(
@@ -62,6 +73,7 @@ def render_applicant_detail_page(
         with ui.element("section").classes("eh-applicant-layout"):
             with ui.column().classes("eh-applicant-main-column"):
                 _render_match_score_card(row)
+                _render_ai_matching_card(row)
                 _render_application_information_card(row)
                 _render_resume_preview_card(row)
 
@@ -88,6 +100,29 @@ def _render_match_score_card(row: ApplicationDashboardDetailRow) -> None:
             with ui.column().classes("eh-applicant-progress-column"):
                 ui.label("Score").classes("eh-applicant-muted-label")
                 _render_progress_bar(row.match_score)
+
+
+def _render_ai_matching_card(row: ApplicationDashboardDetailRow) -> None:
+    with ui.column().classes("eh-applicant-card"):
+        _render_applicant_card_header("AI-Matching")
+        with ui.column().classes("eh-applicant-card-body"):
+            _render_contact_item("Quelle", _match_source_label(row.match_source))
+            _render_contact_item(
+                "Auffällige Anweisungen",
+                "Erkannt" if row.match_suspicious_instructions_detected else "Nein",
+            )
+
+            if row.match_reasoning_summary:
+                with ui.column().classes("eh-applicant-note-panel"):
+                    ui.label("Kurzbegründung").classes("eh-applicant-muted-label")
+                    ui.label(row.match_reasoning_summary).classes("eh-body")
+
+            if row.match_evidence_text:
+                with ui.column().classes("eh-applicant-note-panel"):
+                    ui.label("Evidenz aus dem Lebenslauf").classes(
+                        "eh-applicant-muted-label"
+                    )
+                    ui.label(row.match_evidence_text).classes("eh-body")
 
 
 def _render_application_information_card(row: ApplicationDashboardDetailRow) -> None:
@@ -204,6 +239,12 @@ def _render_contact_item(
 
 def _external_link_target(url: str) -> str:
     return url if "://" in url else f"https://{url}"
+
+
+def _match_source_label(source: str | None) -> str:
+    if source is None:
+        return "Nicht erfasst"
+    return _MATCH_SOURCE_LABELS.get(source, source)
 
 
 def _render_progress_bar(score: int | None) -> None:

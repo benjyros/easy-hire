@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from easyhire.db.models.job_posting import JOB_STATUS_DRAFT, JOB_STATUS_PUBLISHED
+from easyhire.db.models.application import MATCH_SOURCE_OPENAI
 from easyhire.services import (
     APPLICATION_ERROR_DUPLICATE_APPLICATION,
     APPLICATION_ERROR_EMPTY_RESUME,
@@ -17,6 +18,7 @@ from easyhire.services import (
     ResumeUpload,
 )
 from easyhire.services.exceptions import ValidationError
+from easyhire.services.matching_service import ResumeMatch
 
 _MISSING = object()
 
@@ -141,6 +143,42 @@ def test_application_normalizes_additional_info_before_persistence(
     )
 
     assert repository.created_kwargs["additional_info_text"] == expected
+
+
+def test_application_persists_match_metadata(tmp_path) -> None:
+    repository = _RecordingCreateRepository()
+    service = ApplicationService(
+        application_repository=repository,
+        job_posting_service=_FakeJobPostingService(),
+        resume_text_extractor=lambda _content: "Python SQLModel",
+        resume_scorer=lambda _resume_text, _job_text: ResumeMatch(
+            score=91,
+            source=MATCH_SOURCE_OPENAI,
+            reasoning_summary="Starke Passung mit Python und SQLModel.",
+            evidence_text="Kompetenzen: Python, SQLModel",
+            suspicious_instructions_detected=True,
+        ),
+        upload_dir=tmp_path,
+    )
+
+    service.submit(
+        object(),
+        ApplicationCreate(job_posting_id=1),
+        _resume_upload(),
+        candidate_id=1,
+    )
+
+    assert repository.created_kwargs["match_score"] == 91
+    assert repository.created_kwargs["match_source"] == MATCH_SOURCE_OPENAI
+    assert (
+        repository.created_kwargs["match_reasoning_summary"]
+        == "Starke Passung mit Python und SQLModel."
+    )
+    assert (
+        repository.created_kwargs["match_evidence_text"]
+        == "Kompetenzen: Python, SQLModel"
+    )
+    assert repository.created_kwargs["match_suspicious_instructions_detected"] is True
 
 
 def test_application_removes_saved_resume_when_persistence_fails(tmp_path) -> None:
@@ -290,6 +328,12 @@ class _RecordingCreateRepository(_FakeApplicationRepository):
             resume_uploaded_at=now,
             additional_info_text=kwargs["additional_info_text"],
             match_score=kwargs["match_score"],
+            match_source=kwargs["match_source"],
+            match_reasoning_summary=kwargs["match_reasoning_summary"],
+            match_evidence_text=kwargs["match_evidence_text"],
+            match_suspicious_instructions_detected=kwargs[
+                "match_suspicious_instructions_detected"
+            ],
             status=kwargs["status"],
             submitted_at=now,
             updated_at=now,
@@ -325,7 +369,7 @@ def _dashboard_record(
     candidate_name=_MISSING,
     candidate_email=_MISSING,
     job_posting_title=_MISSING,
-    additional_info_text: str | None = None,
+        additional_info_text: str | None = None,
 ):
     return SimpleNamespace(
         id=id,
@@ -350,6 +394,10 @@ def _dashboard_record(
         resume_uploaded_at=submitted_at,
         additional_info_text=additional_info_text,
         match_score=match_score,
+        match_source=None,
+        match_reasoning_summary=None,
+        match_evidence_text=None,
+        match_suspicious_instructions_detected=False,
         status="submitted",
         submitted_at=submitted_at,
         updated_at=submitted_at,

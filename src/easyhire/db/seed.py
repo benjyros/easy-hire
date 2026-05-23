@@ -14,6 +14,7 @@ from easyhire.db.models.application import (
     APPLICATION_STATUS_REVIEWED,
     APPLICATION_STATUS_SHORTLISTED,
     APPLICATION_STATUS_SUBMITTED,
+    MATCH_SOURCE_OPENAI,
 )
 from easyhire.db.models.job_posting import (
     EMPLOYMENT_FULL_TIME,
@@ -230,12 +231,21 @@ _DEMO_APPLICATIONS = (
         "submitted_days_ago": 2,
         "resume_lines": (
             "Amina Keller",
-            "Zurich, Switzerland",
-            "Skills: Python, SQLModel, FastAPI, testing",
-            "Experience: 3 years building internal tools and HR workflows",
-            "Education: BSc in Computer Science, FHNW",
+            "Zürich, Schweiz",
+            "Kompetenzen: Python, SQLModel, FastAPI, Testing",
+            "Erfahrung: 3 Jahre Entwicklung interner Tools und HR-Workflows",
+            "Ausbildung: BSc Informatik, FHNW",
         ),
-        "additional_info_text": "Available within one month and open to hybrid work in Zurich.",
+        "additional_info_text": "Verfügbar innerhalb eines Monats und offen für hybrides Arbeiten in Zürich.",
+        "match_reasoning_summary": (
+            "Sehr gute Passung für die Python-Rolle mit belegten Kompetenzen "
+            "in Python, SQLModel, FastAPI und Testing."
+        ),
+        "match_evidence_text": (
+            "Kompetenzen: Python, SQLModel, FastAPI, Testing\n"
+            "Erfahrung: 3 Jahre Entwicklung interner Tools und HR-Workflows"
+        ),
+        "match_suspicious_instructions_detected": False,
     },
     {
         "candidate_email": "noah.schmid@easyhire.example",
@@ -246,12 +256,21 @@ _DEMO_APPLICATIONS = (
         "submitted_days_ago": 3,
         "resume_lines": (
             "Noah Schmid",
-            "Winterthur, Switzerland",
-            "Skills: Python, SQLite, REST APIs, CI",
-            "Experience: apprenticeship and junior backend work in a Swiss SME",
-            "Education: Informatiker EFZ, application development",
+            "Winterthur, Schweiz",
+            "Kompetenzen: Python, SQLite, REST APIs, CI",
+            "Erfahrung: Lehre und Junior-Backend-Arbeit in einem Schweizer KMU",
+            "Ausbildung: Informatiker EFZ, Applikationsentwicklung",
         ),
-        "additional_info_text": "Interested in backend-heavy roles with close product collaboration.",
+        "additional_info_text": "Interessiert an backend-lastigen Rollen mit enger Produktzusammenarbeit.",
+        "match_reasoning_summary": (
+            "Gute Backend-Passung mit Erfahrung in Python, SQLite, REST APIs "
+            "und CI."
+        ),
+        "match_evidence_text": (
+            "Kompetenzen: Python, SQLite, REST APIs, CI\n"
+            "Erfahrung: Lehre und Junior-Backend-Arbeit in einem Schweizer KMU"
+        ),
+        "match_suspicious_instructions_detected": False,
     },
     {
         "candidate_email": "sofia.rossi@easyhire.example",
@@ -262,12 +281,21 @@ _DEMO_APPLICATIONS = (
         "submitted_days_ago": 4,
         "resume_lines": (
             "Sofia Rossi",
-            "Bern, Switzerland",
-            "Skills: SQL, Python, Power BI, stakeholder communication",
-            "Experience: analytics and reporting for operations and HR teams",
-            "Education: MSc in Business Analytics",
+            "Bern, Schweiz",
+            "Kompetenzen: SQL, Python, Power BI, Stakeholder-Kommunikation",
+            "Erfahrung: Analysen und Reporting für Operations- und HR-Teams",
+            "Ausbildung: MSc Business Analytics",
         ),
-        "additional_info_text": "Can start in six weeks and prefers Bern or hybrid work.",
+        "additional_info_text": "Kann in sechs Wochen starten und bevorzugt Bern oder hybrides Arbeiten.",
+        "match_reasoning_summary": (
+            "Gute Analytics-Passung mit SQL, Python, Power BI und Erfahrung "
+            "in der Kommunikation mit Stakeholdern."
+        ),
+        "match_evidence_text": (
+            "Kompetenzen: SQL, Python, Power BI, Stakeholder-Kommunikation\n"
+            "Erfahrung: Analysen und Reporting für Operations- und HR-Teams"
+        ),
+        "match_suspicious_instructions_detected": False,
     },
     {
         "candidate_email": "levin.baumann@easyhire.example",
@@ -278,12 +306,21 @@ _DEMO_APPLICATIONS = (
         "submitted_days_ago": 5,
         "resume_lines": (
             "Levin Baumann",
-            "Basel, Switzerland",
-            "Skills: device setup, Microsoft 365, identity management, user support",
-            "Experience: 4 years in IT support across mixed Windows and macOS environments",
-            "Education: ICT Support vocational training",
+            "Basel, Schweiz",
+            "Kompetenzen: Geräte-Setup, Microsoft 365, Identity Management, User Support",
+            "Erfahrung: 4 Jahre IT-Support in gemischten Windows- und macOS-Umgebungen",
+            "Ausbildung: Berufsausbildung im ICT-Support",
         ),
-        "additional_info_text": "Happy to work fully on site in Basel.",
+        "additional_info_text": "Arbeitet gerne vollständig vor Ort in Basel.",
+        "match_reasoning_summary": (
+            "Solide Support-Passung mit Geräte-Setup, Microsoft 365, Identity "
+            "Management und User-Support-Erfahrung."
+        ),
+        "match_evidence_text": (
+            "Kompetenzen: Geräte-Setup, Microsoft 365, Identity Management, User Support\n"
+            "Erfahrung: 4 Jahre IT-Support in gemischten Windows- und macOS-Umgebungen"
+        ),
+        "match_suspicious_instructions_detected": False,
     },
     {
         "candidate_email": "mia.frei@easyhire.example",
@@ -294,12 +331,21 @@ _DEMO_APPLICATIONS = (
         "submitted_days_ago": 6,
         "resume_lines": (
             "Mia Frei",
-            "Lucerne, Switzerland",
-            "Skills: Excel, SQL, dashboards, process improvement",
-            "Experience: business operations reporting and KPI monitoring",
-            "Education: BSc in Business Information Technology",
+            "Luzern, Schweiz",
+            "Kompetenzen: Excel, SQL, Dashboards, Prozessverbesserung",
+            "Erfahrung: Business-Operations-Reporting und KPI-Monitoring",
+            "Ausbildung: BSc Wirtschaftsinformatik",
         ),
-        "additional_info_text": "Open to junior analytics roles with mentoring.",
+        "additional_info_text": "Offen für Junior-Analytics-Rollen mit Mentoring.",
+        "match_reasoning_summary": (
+            "Teilweise Analytics-Passung mit SQL- und Dashboard-Erfahrung, "
+            "aber weniger direkte Evidenz für Python-Automatisierung."
+        ),
+        "match_evidence_text": (
+            "Kompetenzen: Excel, SQL, Dashboards, Prozessverbesserung\n"
+            "Erfahrung: Business-Operations-Reporting und KPI-Monitoring"
+        ),
+        "match_suspicious_instructions_detected": False,
     },
 )
 
@@ -346,6 +392,12 @@ def seed_demo_data(session: Session) -> None:
             posting=posting,
             filename=application_data["filename"],
             match_score=application_data["match_score"],
+            match_source=MATCH_SOURCE_OPENAI,
+            match_reasoning_summary=application_data["match_reasoning_summary"],
+            match_evidence_text=application_data["match_evidence_text"],
+            match_suspicious_instructions_detected=application_data[
+                "match_suspicious_instructions_detected"
+            ],
             status=application_data["status"],
             submitted_days_ago=application_data["submitted_days_ago"],
             resume_lines=application_data["resume_lines"],
@@ -541,6 +593,10 @@ def _get_or_create_application(
     posting: JobPosting,
     filename: str,
     match_score: int,
+    match_source: str,
+    match_reasoning_summary: str,
+    match_evidence_text: str,
+    match_suspicious_instructions_detected: bool,
     status: str,
     submitted_days_ago: int,
     resume_lines: tuple[str, ...],
@@ -572,6 +628,12 @@ def _get_or_create_application(
             resume_extracted_text=resume_extracted_text,
             additional_info_text=additional_info_text,
             match_score=match_score,
+            match_source=match_source,
+            match_reasoning_summary=match_reasoning_summary,
+            match_evidence_text=match_evidence_text,
+            match_suspicious_instructions_detected=(
+                match_suspicious_instructions_detected
+            ),
             status=status,
             submitted_at=submitted_at,
             updated_at=submitted_at,
@@ -584,6 +646,12 @@ def _get_or_create_application(
         application.resume_extracted_text = resume_extracted_text
         application.additional_info_text = additional_info_text
         application.match_score = match_score
+        application.match_source = match_source
+        application.match_reasoning_summary = match_reasoning_summary
+        application.match_evidence_text = match_evidence_text
+        application.match_suspicious_instructions_detected = (
+            match_suspicious_instructions_detected
+        )
         application.status = status
         application.submitted_at = submitted_at
         application.updated_at = submitted_at

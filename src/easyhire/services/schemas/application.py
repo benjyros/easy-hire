@@ -39,6 +39,10 @@ class ApplicationRead(SQLModel):
     resume_uploaded_at: datetime
     additional_info_text: str | None = None
     match_score: int | None = None
+    match_source: str | None = None
+    match_reasoning_summary: str | None = None
+    match_evidence_text: str | None = None
+    match_suspicious_instructions_detected: bool = False
     status: str
     submitted_at: datetime
     updated_at: datetime
@@ -67,6 +71,10 @@ class ApplicationDashboardDetailRow(ApplicationDashboardRow):
     """Detailed HR-dashboard row including candidate-provided free text."""
 
     additional_info_text: str | None = None
+    match_source: str | None = None
+    match_reasoning_summary: str | None = None
+    match_evidence_text: str | None = None
+    match_suspicious_instructions_detected: bool = False
 
 
 @dataclass(frozen=True)

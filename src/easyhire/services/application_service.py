@@ -16,7 +16,7 @@ from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.db.repositories import ApplicationRepository
 from easyhire.services.exceptions import NotFoundError, ValidationError
 from easyhire.services.job_posting_service import JobPostingService
-from easyhire.services.matching_service import MatchingService
+from easyhire.services.matching_service import MatchingService, ResumeMatch
 from easyhire.services.resume_text import extract_pdf_text
 from easyhire.services.schemas.application import (
     ApplicationCreate,
@@ -50,7 +50,7 @@ APPLICATION_ERROR_UNPUBLISHED_JOB = "application.unpublished_job"
 APPLICATION_ERROR_DUPLICATE_APPLICATION = "application.duplicate_application"
 
 ResumeTextExtractor = Callable[[bytes], str | None]
-ResumeScorer = Callable[[str, str], int | None]
+ResumeScorer = Callable[[str, str], ResumeMatch | int | None]
 
 
 def _sort_by_match_score_then_submitted_at(
@@ -102,7 +102,7 @@ class ApplicationService:
         self._repository = application_repository or ApplicationRepository()
         self._job_posting_service = job_posting_service or JobPostingService()
         self._resume_text_extractor = resume_text_extractor or extract_pdf_text
-        self._resume_scorer = resume_scorer or MatchingService.score_resume
+        self._resume_scorer = resume_scorer or MatchingService.score_resume_detailed
         self._upload_dir = upload_dir or _UPLOAD_DIR
 
     def submit(
@@ -124,7 +124,7 @@ class ApplicationService:
         storage_path = self._store_resume_pdf(resume_upload.content)
         try:
             extracted = self._resume_text_extractor(resume_upload.content)
-            score = self._score_resume(extracted, posting)
+            match = self._score_resume(extracted, posting)
             application = self._repository.create(
                 session,
                 candidate_id=candidate_id,
@@ -134,7 +134,13 @@ class ApplicationService:
                 resume_mime_type=resume_upload.content_type,
                 resume_extracted_text=extracted,
                 additional_info_text=normalize_optional_text(data.additional_info_text),
-                match_score=score,
+                match_score=match.score,
+                match_source=match.source,
+                match_reasoning_summary=match.reasoning_summary,
+                match_evidence_text=match.evidence_text,
+                match_suspicious_instructions_detected=(
+                    match.suspicious_instructions_detected
+                ),
                 status=APPLICATION_STATUS_SUBMITTED,
             )
         except Exception:
@@ -335,9 +341,12 @@ class ApplicationService:
         storage_path.write_bytes(content)
         return storage_path
 
-    def _score_resume(self, extracted_text: str | None, posting) -> int | None:
+    def _score_resume(self, extracted_text: str | None, posting) -> ResumeMatch:
         job_text = f"{posting.description}\n{posting.requirements_text}"
-        return self._resume_scorer(extracted_text or "", job_text)
+        match = self._resume_scorer(extracted_text or "", job_text)
+        if isinstance(match, ResumeMatch):
+            return match
+        return ResumeMatch(score=match, source=None)
 
     @staticmethod
     def _to_read(application) -> ApplicationRead:
@@ -371,6 +380,12 @@ class ApplicationService:
         return ApplicationDashboardDetailRow(
             **ApplicationService._dashboard_row_data(record),
             additional_info_text=record.additional_info_text,
+            match_source=record.match_source,
+            match_reasoning_summary=record.match_reasoning_summary,
+            match_evidence_text=record.match_evidence_text,
+            match_suspicious_instructions_detected=(
+                record.match_suspicious_instructions_detected
+            ),
         )
 
     @staticmethod

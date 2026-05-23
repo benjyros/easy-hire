@@ -118,7 +118,7 @@ easy-hire/
 1. HR creates a job posting with requirements
 2. Candidate logs in, selects a posting, uploads a resume PDF, and fills in the remaining required fields
 3. Service stores the uploaded PDF in a local upload folder, extracts text, and passes it to `MatchingService`
-4. Match Score (0–100) is stored on the Application record
+4. Match Score (0–100) and compact matching metadata are stored on the Application record, or the score is left unset if real OpenAI scoring fails
 5. HR dashboard shows candidates ranked by score
 6. HR moves applications through the workflow: Submitted → Reviewed → Shortlisted → Interview → Rejected or Hired
 
@@ -152,7 +152,76 @@ Current table structure — aligned with the ER diagram:
 | `user_accounts` | id, email, password_hash, role, is_active, created_at, updated_at | → candidates, → job_postings |
 | `candidates` | id, user_account_id, full_name, phone, linkedin_url, created_at, updated_at | → user_accounts |
 | `job_postings` | id, created_by_user_account_id, title, department, location, location_type, employment_type, salary_min, salary_max, currency, status, published_at | → user_accounts |
-| `applications` | id, candidate_id, job_posting_id, resume_original_filename, resume_storage_path, resume_mime_type, resume_uploaded_at, resume_extracted_text, additional_info_text, match_score, status, submitted_at, updated_at | → candidates, → job_postings |
+| `applications` | id, candidate_id, job_posting_id, resume_original_filename, resume_storage_path, resume_mime_type, resume_uploaded_at, resume_extracted_text, additional_info_text, match_score, match_source, match_reasoning_summary, match_evidence_text, match_suspicious_instructions_detected, status, submitted_at, updated_at | → candidates, → job_postings |
+
+```mermaid
+erDiagram
+    USER_ACCOUNT {
+        int id PK
+        string email UK
+        string password_hash
+        string role
+        boolean is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    CANDIDATE {
+        int id PK
+        int user_account_id FK
+        string full_name
+        string phone
+        string linkedin_url
+        datetime created_at
+        datetime updated_at
+    }
+
+    JOB_POSTING {
+        int id PK
+        int created_by_user_account_id FK
+        string title
+        string department
+        string location
+        string location_type
+        string employment_type
+        text description
+        text requirements_text
+        text responsibilities_text
+        text nice_to_have_text
+        decimal salary_min
+        decimal salary_max
+        string currency
+        string status
+        datetime published_at
+        datetime created_at
+        datetime updated_at
+    }
+
+    APPLICATION {
+        int id PK
+        int candidate_id FK
+        int job_posting_id FK
+        string resume_original_filename
+        string resume_storage_path
+        string resume_mime_type
+        datetime resume_uploaded_at
+        text resume_extracted_text
+        text additional_info_text
+        int match_score
+        string match_source
+        text match_reasoning_summary
+        text match_evidence_text
+        boolean match_suspicious_instructions_detected
+        string status
+        datetime submitted_at
+        datetime updated_at
+    }
+
+    USER_ACCOUNT ||--o| CANDIDATE : owns_profile
+    USER_ACCOUNT ||--o{ JOB_POSTING : creates
+    CANDIDATE ||--o{ APPLICATION : submits
+    JOB_POSTING ||--o{ APPLICATION : receives
+```
 
 Recommended constraints and behavior:
 
@@ -160,6 +229,7 @@ Recommended constraints and behavior:
 - SQLite foreign keys are enabled on each database connection.
 - One candidate cannot apply to the same job posting twice; `applications` enforces `UNIQUE (candidate_id, job_posting_id)`.
 - `match_score` belongs on `applications`, not on `candidates`.
+- `match_source`, `match_reasoning_summary`, `match_evidence_text`, and `match_suspicious_instructions_detected` keep the HR-facing matching explanation on the application. The explanation and evidence text are stored in German for the German HR UI.
 - Resume PDFs should be stored as local files, for example under `data/uploads/`; SQLite should keep only the path, metadata, and extracted text.
 - Ownership and identity fields should come from the authenticated session on the server, not from client-submitted IDs.
 - Job postings should usually be closed or archived instead of hard-deleted once applications exist.
@@ -219,7 +289,7 @@ Recommended constraints and behavior:
 3. Applicant uploads their resume PDF and enters optional additional information
 4. Applicant clicks Submit
 5. System creates the application record with status `submitted`
-6. System calls the AI matching service and stores the resulting match score
+6. System calls the AI matching service and stores the resulting match score and matching context when available
 7. System displays a success confirmation to the applicant
 
 ---
@@ -294,7 +364,7 @@ cp .env.example .env.local
 
 The app auto-loads `.env.local` (or `.env`) at startup, so a real shell `export` is no longer required.
 
-Without an OpenAI key, EasyHire uses deterministic mock scoring and the app still works end-to-end. Set `EASYHIRE_LOG_LEVEL=DEBUG` in `.env.local` if you want to see the full OpenAI request/response payloads instead of only the summary.
+Without an OpenAI key, EasyHire uses deterministic mock scoring and the app still works end-to-end. Set `EASYHIRE_LOG_LEVEL=DEBUG` in `.env.local` if you want to see the structured OpenAI response payloads instead of only the summary.
 
 ### 3. Start the app
 
@@ -419,10 +489,31 @@ Current FastAPI documentation recommends `pwdlib` with recommended settings such
 **Q: How does the AI scoring work?**
 The uploaded resume PDF is stored in a local upload folder, its text is extracted, and `MatchingService` calculates the score. Without `OPENAI_API_KEY`, EasyHire uses a deterministic mock score and ignores obvious instruction-injection lines before keyword matching.
 
-When `OPENAI_API_KEY` is set, EasyHire uses the OpenAI Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, languages, evidence, and suspicious-instruction detection; then score only those facts against the job requirements and return a numeric match score (0–100). The raw resume text is treated as untrusted candidate input and must not directly decide whether a candidate is accepted. If the OpenAI call fails, the service falls back to the deterministic mock score so the application is always saved with a numeric score and HR can still review it.
+When `OPENAI_API_KEY` is set, EasyHire uses the OpenAI Responses API with Structured Outputs in two steps: first extract structured resume facts such as skills, work experience, education, languages, evidence, and suspicious-instruction detection; then score only those facts against the job requirements and return a numeric match score (0–100). JSON field names stay technical/English, but free-text values shown to HR, such as evidence and the reasoning summary, are returned in German. If suspicious instructions are detected, the service records that signal in the structured facts, ignores the instruction text, and still scores the candidate on supported resume facts instead of automatically rejecting or accepting them. The raw resume text is treated as untrusted candidate input and must not directly decide whether a candidate is accepted. If the OpenAI call fails, the application is still saved, but `applications.match_score` remains `NULL` so HR can see that scoring is pending or unavailable.
+
+```mermaid
+flowchart TD
+    A["Candidate submits application PDF"] --> B["ApplicationService validates PDF, stores file, extracts text"]
+    B --> C["MatchingService.score_resume(resume_text, job_text)"]
+    C --> D{"OPENAI_API_KEY set?"}
+    D -- "No" --> E["Mock keyword score\nignores obvious injection lines"]
+    E --> F["Store match_score and metadata\nsource, summary, evidence, flags"]
+
+    D -- "Yes" --> G["OpenAI step 1: extract ResumeFacts"]
+    G --> H["Structured output:\nskills, work_experience, education,\ncertifications, languages, evidence,\nsuspicious_instructions_detected\nGerman HR-facing values"]
+    H --> I{"Suspicious instructions?"}
+    I -- "Yes" --> J["Keep flag, ignore instruction text,\nscore only supported facts"]
+    I -- "No" --> K["Use extracted facts as-is"]
+    J --> L["OpenAI step 2: score facts against job posting"]
+    K --> L
+    L --> M["Structured output:\nscore, matched_requirements,\nmissing_requirements, reasoning_summary\nGerman HR-facing values"]
+    M --> N{"Valid score returned?"}
+    N -- "Yes" --> F
+    N -- "No or OpenAI error" --> O["Save application with\nmatch_score = NULL"]
+```
 
 **Q: How do I know whether the AI or the mock scorer ran?**
-Watch the uvicorn output when an application is submitted. The matching service logs a clear line such as `Match score from OpenAI: 82` or `Match score from mock: 50`, plus OpenAI request IDs and token usage at `INFO` level. Set `EASYHIRE_LOG_LEVEL=DEBUG` to also dump the full structured `ResumeFacts` / `ResumeMatchResult` payloads.
+Watch the uvicorn output when an application is submitted. The matching service logs a clear line such as `Match score from OpenAI: 82`, `Match score from mock: 50`, or a warning that the score remains unset, plus OpenAI request IDs and token usage at `INFO` level. Set `EASYHIRE_LOG_LEVEL=DEBUG` to also dump the full structured `ResumeFacts` / `ResumeMatchResult` payloads.
 
 ---
 
