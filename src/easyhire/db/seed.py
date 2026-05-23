@@ -74,77 +74,147 @@ _DEMO_CANDIDATES = (
 
 _DEMO_JOB_POSTINGS = (
     {
-        "title": "Junior Informatiker/in Application Development",
-        "department": "Engineering",
-        "location": "Zurich, ZH",
+        "title": "Junior Softwareentwickler/in Python & Recruiting-Plattform (80-100%)",
+        "legacy_titles": ("Junior Informatiker/in Application Development",),
+        "department": "Softwareentwicklung",
+        "location": "Zürich, ZH",
         "location_type": JOB_LOCATION_HYBRID,
         "employment_type": EMPLOYMENT_FULL_TIME,
         "status": JOB_STATUS_PUBLISHED,
         "published_days_ago": 14,
         "description": (
-            "Build internal recruiting tools in Python, improve SQLModel data flows, "
-            "and collaborate closely with HR and product teams in Zurich."
+            "Du entwickelst an EasyHire mit und hilfst dabei, Bewerbungsprozesse "
+            "für HR-Teams einfacher, nachvollziehbarer und schneller zu machen. "
+            "Der Fokus liegt auf Python, sauberer Service-Logik und einer "
+            "verständlichen browserbasierten Anwendung."
         ),
         "requirements_text": (
-            "Python, SQL, object-oriented programming, clean code, and clear communication."
+            "- Abgeschlossene oder laufende Ausbildung in Informatik, Applikationsentwicklung "
+            "oder einem verwandten Bereich\n"
+            "- Gute Grundlagen in Python, SQL und objektorientierter Programmierung\n"
+            "- Verständnis für saubere Code-Struktur, Tests und nachvollziehbare Fehlerbehandlung\n"
+            "- Freude an direkter Zusammenarbeit mit HR, Produkt und anderen Entwickler/innen"
         ),
         "responsibilities_text": (
-            "Develop new product features, review code, and support reliable local deployments."
+            "- Neue Funktionen für Stellenanzeigen, Bewerbungen und HR-Dashboards umsetzen\n"
+            "- Service- und Repository-Logik mit Python, SQLModel und SQLite weiterentwickeln\n"
+            "- Bestehende Abläufe prüfen, kleine Bugs beheben und lokale Deployments stabil halten\n"
+            "- Code Reviews vorbereiten und technische Entscheidungen verständlich dokumentieren"
         ),
-        "nice_to_have_text": "NiceGUI, FastAPI, SQLite, and CI basics.",
+        "nice_to_have_text": (
+            "- Erste Erfahrung mit NiceGUI, FastAPI oder vergleichbaren Python-Webframeworks\n"
+            "- Grundkenntnisse in CI, pytest und einfachen Deployment-Abläufen\n"
+            "- Interesse an Recruiting-Prozessen, Matching-Logik und datengetriebenen Workflows\n"
+            "- Erfahrung mit Git, Pull Requests und kollaborativer Softwareentwicklung"
+        ),
         "salary_min": Decimal("85000.00"),
         "salary_max": Decimal("98000.00"),
     },
     {
-        "title": "Data Analyst",
-        "department": "Analytics",
+        "title": "Datenanalyst/in Recruiting & HR Reporting (80-100%)",
+        "legacy_titles": ("Data Analyst",),
+        "department": "Datenanalyse",
         "location": "Bern, BE",
         "location_type": JOB_LOCATION_HYBRID,
         "employment_type": EMPLOYMENT_FULL_TIME,
         "status": JOB_STATUS_PUBLISHED,
         "published_days_ago": 11,
         "description": (
-            "Analyze funnel metrics, prepare dashboard insights, and support data-driven hiring decisions."
+            "In dieser Rolle bereitest du Recruiting-Daten so auf, dass HR-Manager/innen "
+            "schneller erkennen, welche Stellen gut laufen und wo im Bewerbungsprozess "
+            "Handlungsbedarf besteht. Du verbindest analytische Genauigkeit mit klarer "
+            "Kommunikation für nicht-technische Stakeholder."
         ),
-        "requirements_text": "SQL, Python, dashboards, business analysis, and stakeholder communication.",
-        "responsibilities_text": "Build reports, validate data quality, and explain trends to HR managers.",
-        "nice_to_have_text": "Experience with recruiting metrics and lightweight automation.",
+        "requirements_text": (
+            "- Sicherer Umgang mit SQL, Tabellenmodellen und einfachen Datenpipelines\n"
+            "- Erfahrung mit Python oder vergleichbaren Werkzeugen für Analyse und Automatisierung\n"
+            "- Fähigkeit, Kennzahlen zu erklären und aus Daten konkrete Empfehlungen abzuleiten\n"
+            "- Sorgfältige Arbeitsweise bei Datenqualität, Plausibilitätschecks und Dokumentation"
+        ),
+        "responsibilities_text": (
+            "- Recruiting-Funnel, Bewerbungsstatus und Match Scores regelmässig auswerten\n"
+            "- Dashboards und Reports für HR-Teams erstellen und weiterentwickeln\n"
+            "- Datenquellen prüfen, Auffälligkeiten untersuchen und Ergebnisse verständlich präsentieren\n"
+            "- Anforderungen aus dem Fachbereich aufnehmen und in klare Analysefragen übersetzen"
+        ),
+        "nice_to_have_text": (
+            "- Erfahrung mit Power BI, Metabase, Tableau oder ähnlichen Dashboard-Tools\n"
+            "- Grundverständnis für HR-Prozesse, Bewerbungskennzahlen oder Talent Acquisition\n"
+            "- Kenntnisse in Statistik, Datenvisualisierung oder Experimentauswertung\n"
+            "- Interesse an Automatisierung kleiner wiederkehrender Reporting-Aufgaben"
+        ),
         "salary_min": Decimal("80000.00"),
         "salary_max": Decimal("95000.00"),
     },
     {
-        "title": "ICT Support Specialist",
-        "department": "IT Operations",
+        "title": "ICT Support Spezialist/in Workplace & Onboarding (100%)",
+        "legacy_titles": ("ICT Support Specialist",),
+        "department": "IT-Betrieb",
         "location": "Basel, BS",
         "location_type": JOB_LOCATION_ON_SITE,
         "employment_type": EMPLOYMENT_FULL_TIME,
         "status": JOB_STATUS_PUBLISHED,
         "published_days_ago": 8,
         "description": (
-            "Support workplace devices, user accounts, and office IT operations for a growing Swiss team."
+            "Du betreust die interne Workplace-IT und sorgst dafür, dass Mitarbeitende "
+            "vom ersten Arbeitstag an zuverlässig arbeiten können. Die Stelle verbindet "
+            "klassischen Support, Benutzerverwaltung und saubere Onboarding-Prozesse "
+            "an unserem Standort Basel."
         ),
         "requirements_text": (
-            "Windows and macOS support, identity management, ticket handling, and customer focus."
+            "- Erfahrung im Support von Windows- und macOS-Arbeitsplätzen\n"
+            "- Grundkenntnisse in Benutzerverwaltung, Berechtigungen und Identitätsmanagement\n"
+            "- Strukturierte Arbeitsweise im Umgang mit Tickets, Prioritäten und Dokumentation\n"
+            "- Serviceorientierte Kommunikation auf Deutsch und idealerweise auch Englisch"
         ),
-        "responsibilities_text": "Resolve incidents, prepare hardware, and maintain access for new joiners.",
-        "nice_to_have_text": "Knowledge of Microsoft 365 and onboarding workflows.",
+        "responsibilities_text": (
+            "- Support-Anfragen analysieren, priorisieren und bis zur Lösung begleiten\n"
+            "- Laptops, Accounts und Zugriffe für neue Mitarbeitende vorbereiten\n"
+            "- Standardarbeitsplätze, Peripherie und Meetingräume vor Ort betreuen\n"
+            "- Wiederkehrende Probleme dokumentieren und einfache Verbesserungen im Betrieb umsetzen"
+        ),
+        "nice_to_have_text": (
+            "- Erfahrung mit Microsoft 365, Entra ID oder vergleichbaren Cloud-Diensten\n"
+            "- Kenntnisse in Mobile Device Management oder Geräteinventarisierung\n"
+            "- Praxis mit Onboarding-Checklisten und standardisierten Support-Prozessen\n"
+            "- Interesse an Automatisierung kleiner IT-Betriebsaufgaben"
+        ),
         "salary_min": Decimal("72000.00"),
         "salary_max": Decimal("86000.00"),
     },
     {
-        "title": "Frontend Developer",
-        "department": "Product & UX",
+        "title": "Frontend Entwickler/in Candidate Experience & UI (80-100%)",
+        "legacy_titles": ("Frontend Developer",),
+        "department": "Produkt & UX",
         "location": "Lausanne, VD",
         "location_type": JOB_LOCATION_HYBRID,
         "employment_type": EMPLOYMENT_FULL_TIME,
         "status": JOB_STATUS_DRAFT,
         "published_days_ago": None,
         "description": (
-            "Design and implement polished candidate-facing flows with accessible, modern UI patterns."
+            "Du gestaltest und implementierst die Oberfläche, über die Kandidat/innen "
+            "Stellen entdecken und Bewerbungen einreichen. Der Schwerpunkt liegt auf "
+            "klaren Abläufen, barrierearmen Komponenten und einer konsistenten "
+            "EasyHire-Nutzererfahrung."
         ),
-        "requirements_text": "Frontend architecture, UX thinking, CSS, and collaborative product delivery.",
-        "responsibilities_text": "Refine application flows, improve visual quality, and partner with design.",
-        "nice_to_have_text": "NiceGUI or Vue-based experience.",
+        "requirements_text": (
+            "- Gute Kenntnisse in Frontend-Architektur, CSS und responsivem Layout\n"
+            "- Verständnis für UX-Prinzipien, Formularführung und zugängliche Bedienmuster\n"
+            "- Erfahrung in der Zusammenarbeit mit Produkt, Design und Backend-Entwicklung\n"
+            "- Fähigkeit, UI-Details sorgfältig umzusetzen und technische Kompromisse zu erklären"
+        ),
+        "responsibilities_text": (
+            "- Bewerbungsformulare, Stellenübersichten und Dashboard-Flows visuell verbessern\n"
+            "- Wiederverwendbare UI-Komponenten gemäss EasyHire-Designsystem weiterentwickeln\n"
+            "- Zustände wie leere Listen, Fehler, Ladephasen und Validierung sauber abbilden\n"
+            "- Feedback aus Tests und Reviews in konkrete Interface-Verbesserungen übersetzen"
+        ),
+        "nice_to_have_text": (
+            "- Erfahrung mit NiceGUI, Vue, Quasar oder serverseitig gerenderten Web-UIs\n"
+            "- Sicherer Umgang mit Design Tokens, Komponentenbibliotheken oder Figma\n"
+            "- Grundkenntnisse in Python, damit UI und Service-Layer gut zusammenspielen\n"
+            "- Interesse an Recruiting-Produkten und verständlichen Self-Service-Flows"
+        ),
         "salary_min": Decimal("90000.00"),
         "salary_max": Decimal("105000.00"),
     },
@@ -153,7 +223,7 @@ _DEMO_JOB_POSTINGS = (
 _DEMO_APPLICATIONS = (
     {
         "candidate_email": "amina.keller@easyhire.example",
-        "job_title": "Junior Informatiker/in Application Development",
+        "job_title": "Junior Softwareentwickler/in Python & Recruiting-Plattform (80-100%)",
         "filename": "amina-keller-application-development.pdf",
         "match_score": 94,
         "status": APPLICATION_STATUS_SHORTLISTED,
@@ -169,7 +239,7 @@ _DEMO_APPLICATIONS = (
     },
     {
         "candidate_email": "noah.schmid@easyhire.example",
-        "job_title": "Junior Informatiker/in Application Development",
+        "job_title": "Junior Softwareentwickler/in Python & Recruiting-Plattform (80-100%)",
         "filename": "noah-schmid-application-development.pdf",
         "match_score": 87,
         "status": APPLICATION_STATUS_REVIEWED,
@@ -185,7 +255,7 @@ _DEMO_APPLICATIONS = (
     },
     {
         "candidate_email": "sofia.rossi@easyhire.example",
-        "job_title": "Data Analyst",
+        "job_title": "Datenanalyst/in Recruiting & HR Reporting (80-100%)",
         "filename": "sofia-rossi-data-analyst.pdf",
         "match_score": 82,
         "status": APPLICATION_STATUS_INTERVIEW,
@@ -201,7 +271,7 @@ _DEMO_APPLICATIONS = (
     },
     {
         "candidate_email": "levin.baumann@easyhire.example",
-        "job_title": "ICT Support Specialist",
+        "job_title": "ICT Support Spezialist/in Workplace & Onboarding (100%)",
         "filename": "levin-baumann-ict-support.pdf",
         "match_score": 74,
         "status": APPLICATION_STATUS_SUBMITTED,
@@ -217,7 +287,7 @@ _DEMO_APPLICATIONS = (
     },
     {
         "candidate_email": "mia.frei@easyhire.example",
-        "job_title": "Data Analyst",
+        "job_title": "Datenanalyst/in Recruiting & HR Reporting (80-100%)",
         "filename": "mia-frei-data-analyst.pdf",
         "match_score": 68,
         "status": APPLICATION_STATUS_REJECTED,
@@ -413,8 +483,11 @@ def _get_or_create_posting(
     nice_to_have_text: str,
     salary_min: Decimal,
     salary_max: Decimal,
+    legacy_titles: tuple[str, ...] = (),
 ) -> JobPosting:
     posting = session.exec(select(JobPosting).where(JobPosting.title == title)).first()
+    if posting is None and legacy_titles:
+        posting = session.exec(select(JobPosting).where(JobPosting.title.in_(legacy_titles))).first()
 
     published_at = None
     if status == JOB_STATUS_PUBLISHED and published_days_ago is not None:
@@ -439,6 +512,7 @@ def _get_or_create_posting(
             published_at=published_at,
         )
     else:
+        posting.title = title
         posting.created_by_user_account_id = created_by_user_account_id
         posting.department = department
         posting.location = location
@@ -581,4 +655,8 @@ def _demo_candidate_emails() -> tuple[str, ...]:
 
 
 def _demo_job_titles() -> tuple[str, ...]:
-    return tuple(posting["title"] for posting in _DEMO_JOB_POSTINGS)
+    titles: list[str] = []
+    for posting in _DEMO_JOB_POSTINGS:
+        titles.append(posting["title"])
+        titles.extend(posting.get("legacy_titles", ()))
+    return tuple(titles)

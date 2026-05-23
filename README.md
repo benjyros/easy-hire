@@ -4,9 +4,6 @@ AI-powered CV screening that ranks candidates by match score so HR teams spend l
 
 ![Status](https://img.shields.io/badge/status-course%20submission%20ready-green)
 
-<!-- TODO: Replace with an actual screenshot once the UI is implemented -->
-<!-- ![UI Showcase](docs/ui-images/ui_showcase.png) -->
-
 ---
 
 ## Table of Contents
@@ -17,6 +14,7 @@ AI-powered CV screening that ranks candidates by match score so HR teams spend l
 - [AI Agent Instructions](#-ai-agent-instructions)
 - [Project Structure](#-project-structure)
 - [App Flow](#-app-flow)
+- [GUI Mockups](#️-gui-mockups)
 - [Database Overview](#️-database-overview)
 - [Libraries](#-libraries)
 - [Team](#-team)
@@ -123,6 +121,21 @@ easy-hire/
 4. Match Score (0–100) is stored on the Application record
 5. HR dashboard shows candidates ranked by score
 6. HR moves applications through the workflow: Submitted → Reviewed → Shortlisted → Interview → Rejected or Hired
+
+---
+
+## 🖼️ GUI Mockups
+
+The SVG mockups below document the planned EasyHire user interface across the public, candidate, and HR manager flows. Each preview links to the full-size SVG file.
+
+| Mockup | Mockup |
+|---|---|
+| <a href="./gui-mockups/Homepage.svg"><img src="./gui-mockups/Homepage.svg" alt="Homepage mockup" width="420"></a><br>Homepage | <a href="./gui-mockups/Log%20In.svg"><img src="./gui-mockups/Log%20In.svg" alt="Log in mockup" width="420"></a><br>Log In |
+| <a href="./gui-mockups/Register%20as%20Applicant.svg"><img src="./gui-mockups/Register%20as%20Applicant.svg" alt="Register as applicant mockup" width="420"></a><br>Register as Applicant | <a href="./gui-mockups/Register%20as%20HR%20Manager.svg"><img src="./gui-mockups/Register%20as%20HR%20Manager.svg" alt="Register as HR manager mockup" width="420"></a><br>Register as HR Manager |
+| <a href="./gui-mockups/Job%20Detail.svg"><img src="./gui-mockups/Job%20Detail.svg" alt="Job detail mockup" width="420"></a><br>Job Detail | <a href="./gui-mockups/Application%20Overview.svg"><img src="./gui-mockups/Application%20Overview.svg" alt="Application overview mockup" width="420"></a><br>Application Overview |
+| <a href="./gui-mockups/Applicant%20Overview.svg"><img src="./gui-mockups/Applicant%20Overview.svg" alt="Applicant overview mockup" width="420"></a><br>Applicant Overview | <a href="./gui-mockups/Applicants%20Overivew.svg"><img src="./gui-mockups/Applicants%20Overivew.svg" alt="Applicants overview mockup" width="420"></a><br>Applicants Overview |
+| <a href="./gui-mockups/Applicant%20Detail.svg"><img src="./gui-mockups/Applicant%20Detail.svg" alt="Applicant detail mockup" width="420"></a><br>Applicant Detail | <a href="./gui-mockups/Neue%20Stellenanzeige.svg"><img src="./gui-mockups/Neue%20Stellenanzeige.svg" alt="New job posting mockup" width="420"></a><br>New Job Posting |
+| <a href="./gui-mockups/Stellenanzeige%20bearbeiten.svg"><img src="./gui-mockups/Stellenanzeige%20bearbeiten.svg" alt="Edit job posting mockup" width="420"></a><br>Edit Job Posting |  |
 
 ---
 
