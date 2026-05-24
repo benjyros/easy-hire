@@ -44,8 +44,8 @@ def logout(self) -> None: ...
 ### Notes
 
 - Supported roles are `candidate` and `hr_manager`.
-- Candidate registration also creates the required linked `Candidate` profile with `full_name`, `phone`, and `linkedin_url`.
-- `phone` and `linkedin_url` are required for candidate registration, but HR/Firma registration ignores candidate profile fields.
+- Candidate registration also creates the required linked `Candidate` profile with `full_name`, required `phone`, and optional `linkedin_url`.
+- `full_name` and `phone` are required for candidate registration. `linkedin_url` is optional, but must be a valid LinkedIn profile URL when provided. HR/Firma registration ignores candidate profile fields.
 - HR/Firma registration creates an HR account only; company profiles and subscriptions are future extensions.
 - Passwords are stored only as hashes from `easyhire.core.security.hash_password()`.
 - Successful registration and login store only `user_account_id`, `role`, and optional `candidate_id` in `app.storage.user`.
