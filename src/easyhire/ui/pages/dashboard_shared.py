@@ -62,15 +62,45 @@ LOCATION_TYPE_LABELS = {
     JOB_LOCATION_ON_SITE: "Vor Ort",
 }
 
-MATCH_SCORE_ORDER_OPTIONS = {
-    "desc": "Höchster zuerst",
-    "asc": "Niedrigster zuerst",
+@dataclass(frozen=True)
+class SortOrderLabels:
+    """German UI labels for one sort direction across the HR dashboard."""
+
+    option: str       # short label shown in the dropdown
+    sentence: str     # full sentence-cased subtitle
+    tie_breaker: str  # lowercase fragment used after "bei Gleichstand"
+
+
+MATCH_SCORE_SORT_LABELS: dict[str, SortOrderLabels] = {
+    "desc": SortOrderLabels(
+        option="Höchster zuerst",
+        sentence="Höchster Score zuerst",
+        tie_breaker="höchster Score zuerst",
+    ),
+    "asc": SortOrderLabels(
+        option="Niedrigster zuerst",
+        sentence="Niedrigster Score zuerst",
+        tie_breaker="niedrigster Score zuerst",
+    ),
 }
 
-SUBMITTED_AT_ORDER_OPTIONS = {
-    "asc": "Älteste zuerst",
-    "desc": "Neueste zuerst",
+SUBMITTED_AT_SORT_LABELS: dict[str, SortOrderLabels] = {
+    "asc": SortOrderLabels(
+        option="Älteste zuerst",
+        sentence="Älteste Bewerbung zuerst",
+        tie_breaker="älteste Bewerbung zuerst",
+    ),
+    "desc": SortOrderLabels(
+        option="Neueste zuerst",
+        sentence="Neueste Bewerbung zuerst",
+        tie_breaker="neueste Bewerbung zuerst",
+    ),
 }
+
+
+def sort_order_options(labels: dict[str, SortOrderLabels]) -> dict[str, str]:
+    """Return ``{order_key: option_label}`` for a NiceGUI ``ui.select`` dropdown."""
+    return {key: lab.option for key, lab in labels.items()}
 
 
 @dataclass(frozen=True)

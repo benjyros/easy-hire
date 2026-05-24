@@ -349,15 +349,15 @@ class MatchingService:
 
     Example::
 
-        score = MatchingService.score_resume(
+        match = MatchingService.score_resume(
             resume_text="Python developer...",
             job_description="We need Python...",
         )
-        # Returns an integer 0-100, or None if configured OpenAI scoring fails.
+        # match.score is an integer 0-100, or None if configured OpenAI scoring fails.
     """
 
     @staticmethod
-    def score_resume_detailed(resume_text: str, job_description: str) -> ResumeMatch:
+    def score_resume(resume_text: str, job_description: str) -> ResumeMatch:
         """Score extracted resume text and return persistable match metadata.
 
         Without ``OPENAI_API_KEY`` this uses the deterministic keyword-overlap
@@ -385,8 +385,3 @@ class MatchingService:
         match = _match_with_mock(resume_text, job_description)
         logger.info("Match score from mock: %s", match.score)
         return match
-
-    @staticmethod
-    def score_resume(resume_text: str, job_description: str) -> int | None:
-        """Score extracted resume text against a job description."""
-        return MatchingService.score_resume_detailed(resume_text, job_description).score

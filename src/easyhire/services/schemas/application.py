@@ -4,6 +4,22 @@ from pathlib import Path
 
 from sqlmodel import Field, SQLModel
 
+from easyhire.db.repositories.application_repository import (
+    ApplicationDashboardDetailRow,
+    ApplicationDashboardRow,
+)
+
+__all__ = [
+    "ApplicationCreate",
+    "ResumeUpload",
+    "ApplicationRead",
+    "ApplicationDashboardRow",
+    "ApplicationDashboardDetailRow",
+    "ApplicationResumeFile",
+    "ApplicationDashboardStats",
+    "ApplicationStatusUpdate",
+]
+
 
 class ApplicationCreate(SQLModel):
     """Client-facing input for submitting an application.
@@ -46,35 +62,6 @@ class ApplicationRead(SQLModel):
     status: str
     submitted_at: datetime
     updated_at: datetime
-
-
-class ApplicationDashboardRow(SQLModel):
-    """HR-dashboard representation of an application with related display data."""
-
-    id: int
-    candidate_id: int
-    candidate_name: str
-    candidate_email: str
-    candidate_phone: str | None = None
-    candidate_linkedin_url: str | None = None
-    job_posting_id: int
-    job_posting_title: str
-    resume_original_filename: str
-    resume_uploaded_at: datetime
-    match_score: int | None = None
-    status: str
-    submitted_at: datetime
-    updated_at: datetime
-
-
-class ApplicationDashboardDetailRow(ApplicationDashboardRow):
-    """Detailed HR-dashboard row including candidate-provided free text."""
-
-    additional_info_text: str | None = None
-    match_source: str | None = None
-    match_reasoning_summary: str | None = None
-    match_evidence_text: str | None = None
-    match_suspicious_instructions_detected: bool = False
 
 
 @dataclass(frozen=True)

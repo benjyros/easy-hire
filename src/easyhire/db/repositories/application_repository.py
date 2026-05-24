@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import Any
 
 from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from easyhire.db.models import Application, Candidate, JobPosting, UserAccount
 from easyhire.db.models.application import (
@@ -12,6 +12,39 @@ from easyhire.db.models.application import (
 )
 from easyhire.db.models.timestamps import utc_now
 from easyhire.db.repositories._persistence import commit_and_refresh
+
+_UNKNOWN_LABEL = "Unbekannt"
+_UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
+
+
+class ApplicationDashboardRow(SQLModel):
+    """HR-dashboard representation of an application with related display data."""
+
+    id: int
+    candidate_id: int
+    candidate_name: str
+    candidate_email: str
+    candidate_phone: str | None = None
+    candidate_linkedin_url: str | None = None
+    job_posting_id: int
+    job_posting_title: str
+    resume_original_filename: str
+    resume_uploaded_at: datetime
+    match_score: int | None = None
+    status: str
+    submitted_at: datetime
+    updated_at: datetime
+
+
+class ApplicationDashboardDetailRow(ApplicationDashboardRow):
+    """Detailed HR-dashboard row including candidate-provided free text."""
+
+    additional_info_text: str | None = None
+    match_source: str | None = None
+    match_reasoning_summary: str | None = None
+    match_evidence_text: str | None = None
+    match_suspicious_instructions_detected: bool = False
+
 
 _DASHBOARD_ROW_COLUMNS = (
     Application.id,
@@ -52,47 +85,86 @@ _DASHBOARD_DETAIL_COLUMNS = (
 )
 
 
-class ApplicationDashboardRecord(NamedTuple):
-    """Columns needed for the HR dashboard table."""
+def _build_dashboard_row(row: Any) -> ApplicationDashboardRow:
+    (
+        id_,
+        candidate_id,
+        candidate_name,
+        candidate_email,
+        candidate_phone,
+        candidate_linkedin_url,
+        job_posting_id,
+        job_posting_title,
+        resume_original_filename,
+        resume_uploaded_at,
+        match_score,
+        status,
+        submitted_at,
+        updated_at,
+    ) = row
+    return ApplicationDashboardRow(
+        id=id_,
+        candidate_id=candidate_id,
+        candidate_name=candidate_name or _UNKNOWN_LABEL,
+        candidate_email=candidate_email or _UNKNOWN_LABEL,
+        candidate_phone=candidate_phone,
+        candidate_linkedin_url=candidate_linkedin_url,
+        job_posting_id=job_posting_id,
+        job_posting_title=job_posting_title or _UNKNOWN_JOB_LABEL,
+        resume_original_filename=resume_original_filename,
+        resume_uploaded_at=resume_uploaded_at,
+        match_score=match_score,
+        status=status,
+        submitted_at=submitted_at,
+        updated_at=updated_at,
+    )
 
-    id: int
-    candidate_id: int
-    candidate_name: str | None
-    candidate_email: str | None
-    candidate_phone: str | None
-    candidate_linkedin_url: str | None
-    job_posting_id: int
-    job_posting_title: str | None
-    resume_original_filename: str
-    resume_uploaded_at: datetime
-    match_score: int | None
-    status: str
-    submitted_at: datetime
-    updated_at: datetime
 
-
-class ApplicationDashboardDetailRecord(NamedTuple):
-    """Columns needed for one HR dashboard detail view."""
-
-    id: int
-    candidate_id: int
-    candidate_name: str | None
-    candidate_email: str | None
-    candidate_phone: str | None
-    candidate_linkedin_url: str | None
-    job_posting_id: int
-    job_posting_title: str | None
-    resume_original_filename: str
-    resume_uploaded_at: datetime
-    additional_info_text: str | None
-    match_score: int | None
-    match_source: str | None
-    match_reasoning_summary: str | None
-    match_evidence_text: str | None
-    match_suspicious_instructions_detected: bool
-    status: str
-    submitted_at: datetime
-    updated_at: datetime
+def _build_dashboard_detail_row(row: Any) -> ApplicationDashboardDetailRow:
+    (
+        id_,
+        candidate_id,
+        candidate_name,
+        candidate_email,
+        candidate_phone,
+        candidate_linkedin_url,
+        job_posting_id,
+        job_posting_title,
+        resume_original_filename,
+        resume_uploaded_at,
+        additional_info_text,
+        match_score,
+        match_source,
+        match_reasoning_summary,
+        match_evidence_text,
+        match_suspicious_instructions_detected,
+        status,
+        submitted_at,
+        updated_at,
+    ) = row
+    return ApplicationDashboardDetailRow(
+        id=id_,
+        candidate_id=candidate_id,
+        candidate_name=candidate_name or _UNKNOWN_LABEL,
+        candidate_email=candidate_email or _UNKNOWN_LABEL,
+        candidate_phone=candidate_phone,
+        candidate_linkedin_url=candidate_linkedin_url,
+        job_posting_id=job_posting_id,
+        job_posting_title=job_posting_title or _UNKNOWN_JOB_LABEL,
+        resume_original_filename=resume_original_filename,
+        resume_uploaded_at=resume_uploaded_at,
+        additional_info_text=additional_info_text,
+        match_score=match_score,
+        match_source=match_source,
+        match_reasoning_summary=match_reasoning_summary,
+        match_evidence_text=match_evidence_text,
+        match_suspicious_instructions_detected=(
+            match_suspicious_instructions_detected
+        ),
+        status=status,
+        submitted_at=submitted_at,
+        updated_at=updated_at,
+    )
 
 
 class ApplicationRepository:
@@ -176,20 +248,20 @@ class ApplicationRepository:
         session: Session,
         *,
         job_posting_id: int | None = None,
-    ) -> list[ApplicationDashboardRecord]:
+    ) -> list[ApplicationDashboardRow]:
         """Return lightweight HR dashboard rows."""
         statement = _dashboard_statement(*_DASHBOARD_ROW_COLUMNS)
         if job_posting_id is not None:
             statement = statement.where(Application.job_posting_id == job_posting_id)
 
         statement = statement.order_by(Application.id)
-        return [ApplicationDashboardRecord(*row) for row in session.exec(statement)]
+        return [_build_dashboard_row(row) for row in session.exec(statement)]
 
     def get_dashboard_row_detail(
         self,
         session: Session,
         application_id: int,
-    ) -> ApplicationDashboardDetailRecord | None:
+    ) -> ApplicationDashboardDetailRow | None:
         """Return one HR dashboard detail row, including candidate free text."""
         statement = _dashboard_statement(*_DASHBOARD_DETAIL_COLUMNS).where(
             Application.id == application_id
@@ -197,7 +269,7 @@ class ApplicationRepository:
         row = session.exec(statement).first()
         if row is None:
             return None
-        return ApplicationDashboardDetailRecord(*row)
+        return _build_dashboard_detail_row(row)
 
     def get_dashboard_status_counts(self, session: Session) -> dict[str, int]:
         """Return SQL-level application counts grouped by workflow status."""

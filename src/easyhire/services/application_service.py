@@ -39,8 +39,6 @@ _PDF_HEADER = b"%PDF-"
 
 _VALID_SORT_FIELDS = frozenset({"match_score", "submitted_at"})
 _VALID_ORDERS = frozenset({"asc", "desc"})
-_UNKNOWN_LABEL = "Unbekannt"
-_UNKNOWN_JOB_LABEL = "Unbekannte Stelle"
 
 APPLICATION_ERROR_INVALID_CANDIDATE = "application.invalid_candidate"
 APPLICATION_ERROR_INVALID_RESUME_TYPE = "application.invalid_resume_type"
@@ -50,7 +48,7 @@ APPLICATION_ERROR_UNPUBLISHED_JOB = "application.unpublished_job"
 APPLICATION_ERROR_DUPLICATE_APPLICATION = "application.duplicate_application"
 
 ResumeTextExtractor = Callable[[bytes], str | None]
-ResumeScorer = Callable[[str, str], ResumeMatch | int | None]
+ResumeScorer = Callable[[str, str], ResumeMatch]
 
 
 def _sort_by_match_score_then_submitted_at(
@@ -59,28 +57,26 @@ def _sort_by_match_score_then_submitted_at(
     match_score_order: str,
     submitted_at_order: str,
 ):
-    with_score = [row for row in rows if row.match_score is not None]
-    without_score = [row for row in rows if row.match_score is None]
+    def by_submitted_at(items):
+        return sort_by_value_then_id(
+            items,
+            value=lambda row: row.submitted_at,
+            item_id=lambda row: row.id,
+            reverse=submitted_at_order == "desc",
+        )
 
-    sorted_with_score = sorted(with_score, key=lambda row: row.id)
-    sorted_with_score = sorted(
-        sorted_with_score,
-        key=lambda row: row.submitted_at,
-        reverse=submitted_at_order == "desc",
+    with_score = by_submitted_at(
+        [row for row in rows if row.match_score is not None]
+    )
+    without_score = by_submitted_at(
+        [row for row in rows if row.match_score is None]
     )
     sorted_with_score = sorted(
-        sorted_with_score,
+        with_score,
         key=lambda row: row.match_score,
         reverse=match_score_order == "desc",
     )
-
-    sorted_without_score = sorted(without_score, key=lambda row: row.id)
-    sorted_without_score = sorted(
-        sorted_without_score,
-        key=lambda row: row.submitted_at,
-        reverse=submitted_at_order == "desc",
-    )
-    return [*sorted_with_score, *sorted_without_score]
+    return [*sorted_with_score, *without_score]
 
 
 class ApplicationService:
@@ -102,7 +98,7 @@ class ApplicationService:
         self._repository = application_repository or ApplicationRepository()
         self._job_posting_service = job_posting_service or JobPostingService()
         self._resume_text_extractor = resume_text_extractor or extract_pdf_text
-        self._resume_scorer = resume_scorer or MatchingService.score_resume_detailed
+        self._resume_scorer = resume_scorer or MatchingService.score_resume
         self._upload_dir = upload_dir or _UPLOAD_DIR
 
     def submit(
@@ -196,13 +192,10 @@ class ApplicationService:
         self._validate_order(order)
         self._validate_order(submitted_at_order)
 
-        rows = [
-            self._to_dashboard_row(record)
-            for record in self._repository.get_dashboard_rows(
-                session,
-                job_posting_id=job_posting_id,
-            )
-        ]
+        rows = self._repository.get_dashboard_rows(
+            session,
+            job_posting_id=job_posting_id,
+        )
         reverse = order == "desc"
 
         if sort_by == "match_score":
@@ -224,10 +217,10 @@ class ApplicationService:
         session: Session,
         application_id: int,
     ) -> ApplicationDashboardDetailRow:
-        record = self._repository.get_dashboard_row_detail(session, application_id)
-        if record is None:
+        row = self._repository.get_dashboard_row_detail(session, application_id)
+        if row is None:
             raise NotFoundError(f"Application {application_id} not found")
-        return self._to_dashboard_detail_row(record)
+        return row
 
     def get_resume_file(
         self,
@@ -343,50 +336,11 @@ class ApplicationService:
 
     def _score_resume(self, extracted_text: str | None, posting) -> ResumeMatch:
         job_text = f"{posting.description}\n{posting.requirements_text}"
-        match = self._resume_scorer(extracted_text or "", job_text)
-        if isinstance(match, ResumeMatch):
-            return match
-        return ResumeMatch(score=match, source=None)
+        return self._resume_scorer(extracted_text or "", job_text)
 
     @staticmethod
     def _to_read(application) -> ApplicationRead:
         return ApplicationRead.model_validate(application, from_attributes=True)
-
-    @staticmethod
-    def _dashboard_row_data(record) -> dict[str, object]:
-        return {
-            "id": record.id,
-            "candidate_id": record.candidate_id,
-            "candidate_name": record.candidate_name or _UNKNOWN_LABEL,
-            "candidate_email": record.candidate_email or _UNKNOWN_LABEL,
-            "candidate_phone": record.candidate_phone,
-            "candidate_linkedin_url": record.candidate_linkedin_url,
-            "job_posting_id": record.job_posting_id,
-            "job_posting_title": record.job_posting_title or _UNKNOWN_JOB_LABEL,
-            "resume_original_filename": record.resume_original_filename,
-            "resume_uploaded_at": record.resume_uploaded_at,
-            "match_score": record.match_score,
-            "status": record.status,
-            "submitted_at": record.submitted_at,
-            "updated_at": record.updated_at,
-        }
-
-    @staticmethod
-    def _to_dashboard_row(record) -> ApplicationDashboardRow:
-        return ApplicationDashboardRow(**ApplicationService._dashboard_row_data(record))
-
-    @staticmethod
-    def _to_dashboard_detail_row(record) -> ApplicationDashboardDetailRow:
-        return ApplicationDashboardDetailRow(
-            **ApplicationService._dashboard_row_data(record),
-            additional_info_text=record.additional_info_text,
-            match_source=record.match_source,
-            match_reasoning_summary=record.match_reasoning_summary,
-            match_evidence_text=record.match_evidence_text,
-            match_suspicious_instructions_detected=(
-                record.match_suspicious_instructions_detected
-            ),
-        )
 
     @staticmethod
     def _validate_status(status: str) -> None:

@@ -4,31 +4,17 @@ from easyhire.services import ApplicationDashboardRow, JobPostingRead
 from easyhire.ui.components import card
 from easyhire.ui.components.surfaces import empty_state
 from easyhire.ui.pages.dashboard_shared import (
-    MATCH_SCORE_ORDER_OPTIONS,
-    SUBMITTED_AT_ORDER_OPTIONS,
+    MATCH_SCORE_SORT_LABELS,
+    SUBMITTED_AT_SORT_LABELS,
     ApplicationSortState,
     match_quality_class,
     render_application_status_badge,
+    sort_order_options,
     valid_positive_int,
 )
 from easyhire.utils.formatting import format_date
 
 _ALL_JOBS_VALUE = ""
-
-_SUBMITTED_AT_SENTENCE = {
-    "asc": "Älteste Bewerbung zuerst",
-    "desc": "Neueste Bewerbung zuerst",
-}
-
-_SUBMITTED_AT_TIE_BREAKER = {
-    "asc": "älteste Bewerbung zuerst",
-    "desc": "neueste Bewerbung zuerst",
-}
-
-_MATCH_SCORE_SENTENCE = {
-    "desc": "Höchster Score zuerst",
-    "asc": "Niedrigster Score zuerst",
-}
 
 
 def render_controls(
@@ -51,7 +37,7 @@ def render_controls(
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
         _render_sort_select(
-            MATCH_SCORE_ORDER_OPTIONS,
+            sort_order_options(MATCH_SCORE_SORT_LABELS),
             label="Match-Score",
             value=sort_state.match_score_order,
             sort_by="match_score",
@@ -59,7 +45,7 @@ def render_controls(
             sort_state=sort_state,
         )
         _render_sort_select(
-            SUBMITTED_AT_ORDER_OPTIONS,
+            sort_order_options(SUBMITTED_AT_SORT_LABELS),
             label="Eingereicht am",
             value=sort_state.submitted_at_order,
             sort_by="submitted_at",
@@ -169,9 +155,9 @@ def _render_score_badge(score: int | None) -> None:
 
 def _application_sort_subtitle(sort_state: ApplicationSortState) -> str:
     if sort_state.sort_by == "submitted_at":
-        return f"{_SUBMITTED_AT_SENTENCE[sort_state.submitted_at_order]}."
-    score = _MATCH_SCORE_SENTENCE[sort_state.match_score_order]
-    tie = _SUBMITTED_AT_TIE_BREAKER[sort_state.submitted_at_order]
+        return f"{SUBMITTED_AT_SORT_LABELS[sort_state.submitted_at_order].sentence}."
+    score = MATCH_SCORE_SORT_LABELS[sort_state.match_score_order].sentence
+    tie = SUBMITTED_AT_SORT_LABELS[sort_state.submitted_at_order].tie_breaker
     return f"{score}, bei Gleichstand {tie}."
 
 
