@@ -1,27 +1,39 @@
 /* Responsive overrides. */
 
 @media (max-width: 767px) {
-  .eh-dashboard-page,
-  .eh-dashboard-header,
-  .eh-dashboard-container,
-  .eh-dashboard-main {
+  .eh-page,
+  .eh-page-header,
+  .eh-page-container,
+  .eh-dashboard-main,
+  .eh-jobs-main,
+  .eh-job-editor-header-inner,
+  .eh-job-editor-main,
+  .eh-job-detail-main {
     width: 100vw;
     max-width: 100vw;
     overflow-x: hidden;
   }
 
-  .eh-dashboard-container,
-  .eh-dashboard-main {
+  .eh-page-container,
+  .eh-dashboard-main,
+  .eh-jobs-main,
+  .eh-job-editor-header-inner,
+  .eh-job-editor-main {
     margin: 0;
   }
 
-  .eh-dashboard-nav,
-  .eh-dashboard-main {
+  .eh-page-nav,
+  .eh-dashboard-main,
+  .eh-jobs-main,
+  .eh-job-detail-header-inner,
+  .eh-job-detail-main,
+  .eh-job-editor-header-inner,
+  .eh-job-editor-main {
     padding-right: 16px;
     padding-left: 16px;
   }
 
-  .eh-dashboard-nav {
+  .eh-page-nav {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto;
     justify-content: normal;
@@ -40,7 +52,7 @@
     flex-direction: column;
   }
 
-  .eh-dashboard-card-header {
+  .eh-card-header {
     align-items: stretch;
     flex-direction: column;
   }
@@ -81,7 +93,6 @@
     max-width: calc(100vw - 32px);
   }
 
-  .eh-applicant-card-header,
   .eh-applicant-score-body {
     align-items: stretch;
     flex-direction: column;
@@ -104,22 +115,6 @@
     min-height: 520px;
   }
 
-  .eh-job-editor-page,
-  .eh-job-editor-header,
-  .eh-job-editor-header-inner,
-  .eh-job-editor-main {
-    width: 100vw;
-    max-width: 100vw;
-    overflow-x: hidden;
-  }
-
-  .eh-job-editor-header-inner,
-  .eh-job-editor-main {
-    margin: 0;
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-
   .eh-job-editor-card,
   .eh-job-editor-actions-card,
   .eh-job-editor-empty {
@@ -131,7 +126,7 @@
     font-size: 24px;
   }
 
-  .eh-job-editor-card-header,
+  .eh-card-header,
   .eh-job-editor-card-body,
   .eh-job-editor-actions-card {
     padding: 20px;
@@ -175,36 +170,6 @@
 
   .eh-dashboard-logout-button .q-btn__content > span {
     display: none;
-  }
-
-  .eh-jobs-page,
-  .eh-jobs-header,
-  .eh-jobs-container,
-  .eh-jobs-main,
-  .eh-job-detail-header,
-  .eh-job-detail-main {
-    width: 100vw;
-    max-width: 100vw;
-    overflow-x: hidden;
-  }
-
-  .eh-jobs-container,
-  .eh-jobs-main {
-    margin: 0;
-  }
-
-  .eh-jobs-nav,
-  .eh-jobs-main,
-  .eh-job-detail-header-inner,
-  .eh-job-detail-main {
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-
-  .eh-jobs-nav {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto;
-    justify-content: normal;
   }
 
   .eh-jobs-header-actions {
@@ -276,17 +241,11 @@
     font-size: 26px;
   }
 
-  .eh-job-detail-card-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .eh-job-overview-grid {
     grid-template-columns: 1fr;
     gap: 16px;
   }
 
-  .eh-job-detail-card-header,
   .eh-job-detail-card-body,
   .eh-job-overview-grid,
   .eh-job-application-cta {
@@ -302,18 +261,11 @@
     padding: 20px;
   }
 
-  .eh-selected-apply-button,
   .eh-application-actions .q-btn {
     width: 100%;
   }
 
   .eh-job-card-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .eh-job-card-action-group {
-    width: 100%;
     align-items: stretch;
     flex-direction: column;
   }

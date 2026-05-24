@@ -4,10 +4,7 @@ from dataclasses import dataclass
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from nicegui import ui
 
-from easyhire.core.session_state import (
-    get_role,
-    is_authenticated,
-)
+from easyhire.core.session_state import get_role, is_authenticated
 from easyhire.db.models.user_account import ROLE_HR_MANAGER
 from easyhire.db.session import get_session
 from easyhire.services import (
@@ -30,25 +27,25 @@ from easyhire.ui.pages.dashboard_applications_view import (
     render_controls,
 )
 from easyhire.ui.pages.dashboard_job_editor import (
-    load_job_posting_for_editor as _load_job_posting_for_editor,
-    render_job_editor_not_found as _render_job_editor_not_found,
-    render_job_editor_page as _render_job_editor_page,
+    load_job_posting_for_editor,
+    render_job_editor_not_found,
+    render_job_editor_page,
 )
 from easyhire.ui.pages.dashboard_jobs_view import (
     render_job_openings,
     render_job_status_filter,
 )
 from easyhire.ui.pages.dashboard_shared import (
+    DEFAULT_APPLICATION_SORT_BY,
+    DEFAULT_DASHBOARD_VIEW,
+    DEFAULT_SUBMITTED_AT_ORDER,
     ApplicationSortState,
     DashboardRequestState,
-    DEFAULT_APPLICATION_SORT_BY as _DEFAULT_APPLICATION_SORT_BY,
-    DEFAULT_DASHBOARD_VIEW as _DEFAULT_DASHBOARD_VIEW,
-    DEFAULT_SUBMITTED_AT_ORDER as _DEFAULT_SUBMITTED_AT_ORDER,
-    application_resume_preview_path as _application_resume_preview_path,
-    dashboard_path as _dashboard_path,
-    job_create_path as _job_create_path,
-    job_edit_path as _job_edit_path,
-    valid_positive_int as _valid_positive_int,
+    application_resume_preview_path,
+    dashboard_path,
+    job_create_path,
+    job_edit_path,
+    valid_positive_int,
 )
 from easyhire.ui.theme import apply_theme
 
@@ -61,18 +58,11 @@ _APPLICATION_RESUME_ROUTE = "/dashboard/applications/{application_id}/resume"
 
 
 @dataclass(frozen=True)
-class DashboardStats:
-    active_jobs: int
-    total_applications: int
-    shortlisted: int
-    under_review: int
-
-
-@dataclass(frozen=True)
 class DashboardData:
     rows: list[ApplicationDashboardRow]
     selected_row: ApplicationDashboardDetailRow | None
-    stats: DashboardStats
+    application_stats: ApplicationDashboardStats
+    job_stats: JobPostingDashboardStats
     postings: list[JobPostingRead]
     job_postings: list[JobPostingRead]
 
@@ -88,11 +78,11 @@ def register_dashboard_page() -> None:
     @ui.page("/dashboard")
     def dashboard_page(
         job_posting_id: str | None = None,
-        sort_by: str = _DEFAULT_APPLICATION_SORT_BY,
+        sort_by: str = DEFAULT_APPLICATION_SORT_BY,
         order: str = "desc",
-        submitted_at_order: str = _DEFAULT_SUBMITTED_AT_ORDER,
+        submitted_at_order: str = DEFAULT_SUBMITTED_AT_ORDER,
         application_id: str | None = None,
-        view: str = _DEFAULT_DASHBOARD_VIEW,
+        view: str = DEFAULT_DASHBOARD_VIEW,
         job_status: str | None = None,
     ) -> None | RedirectResponse:
         request_state = DashboardRequestState.from_query(
@@ -122,21 +112,17 @@ def register_dashboard_page() -> None:
             selected_job_status=request_state.job_status_filter,
         )
 
-        with ui.column().classes("eh-dashboard-page"):
-            _render_dashboard_header()
+        with ui.column().classes("eh-page"):
+            render_dashboard_header(on_logout=logout_current_user)
 
             with ui.column().classes("eh-dashboard-main"):
                 if data is None:
                     _render_load_error()
                     return None
 
-                rows = data.rows
-                postings = data.postings
-                selected_row = data.selected_row
-
-                if selected_row is not None:
+                if data.selected_row is not None:
                     render_applicant_detail_page(
-                        selected_row,
+                        data.selected_row,
                         selected_job_id=request_state.selected_job_id,
                         sort_state=sort_state,
                     )
@@ -149,7 +135,7 @@ def register_dashboard_page() -> None:
                     )
                     return None
 
-                _render_stats(data.stats)
+                _render_stats(data.application_stats, data.job_stats)
                 _render_tabs(request_state.current_view)
 
                 if request_state.current_view == "jobs":
@@ -159,18 +145,18 @@ def register_dashboard_page() -> None:
                     render_job_openings(
                         data.job_postings,
                         selected_job_status=request_state.selected_job_status,
-                        has_any_postings=bool(postings),
+                        has_any_postings=bool(data.postings),
                     )
                     return None
 
                 render_controls(
-                    postings=postings,
+                    postings=data.postings,
                     selected_job_id=request_state.selected_job_id,
                     sort_state=sort_state,
                 )
 
                 render_applications_table(
-                    rows,
+                    data.rows,
                     selected_job_id=request_state.selected_job_id,
                     sort_state=sort_state,
                     selected_application_id=request_state.selected_application_id,
@@ -180,48 +166,44 @@ def register_dashboard_page() -> None:
 
     @ui.page("/dashboard/jobs/new")
     def create_job_posting_page() -> None | RedirectResponse:
-        redirect = _require_authenticated_dashboard_user(_job_create_path())
-        if redirect is not None:
-            return redirect
-
-        apply_theme()
-
-        if get_role() != ROLE_HR_MANAGER:
-            _render_forbidden_page()
-            return None
-
-        _render_job_editor_page(posting=None)
-        return None
+        return _render_hr_only_page(
+            redirect_path=job_create_path(),
+            render=lambda: render_job_editor_page(posting=None),
+        )
 
     @ui.page("/dashboard/jobs/{job_posting_id}/edit")
     def edit_job_posting_page(job_posting_id: str) -> None | RedirectResponse:
-        parsed_job_posting_id = _valid_positive_int(job_posting_id)
+        parsed_id = valid_positive_int(job_posting_id)
         redirect_path = (
-            _job_edit_path(parsed_job_posting_id)
-            if parsed_job_posting_id is not None
-            else _dashboard_path()
+            job_edit_path(parsed_id) if parsed_id is not None else dashboard_path()
         )
-        redirect = _require_authenticated_dashboard_user(redirect_path)
-        if redirect is not None:
-            return redirect
 
-        apply_theme()
+        def render() -> None:
+            posting = load_job_posting_for_editor(parsed_id)
+            if posting is None:
+                render_job_editor_not_found()
+                return
+            render_job_editor_page(posting=posting)
 
-        if get_role() != ROLE_HR_MANAGER:
-            _render_forbidden_page()
-            return None
-
-        posting = _load_job_posting_for_editor(parsed_job_posting_id)
-        if posting is None:
-            _render_job_editor_not_found()
-            return None
-
-        _render_job_editor_page(posting=posting)
-        return None
+        return _render_hr_only_page(redirect_path=redirect_path, render=render)
 
     @ui.page(_APPLICATION_RESUME_ROUTE)
     def application_resume_pdf(application_id: str) -> Response:
         return _build_application_resume_response(application_id)
+
+
+def _render_hr_only_page(*, redirect_path: str, render) -> None | RedirectResponse:
+    if not is_authenticated():
+        return RedirectResponse(auth_login_path(redirect_path))
+
+    apply_theme()
+
+    if get_role() != ROLE_HR_MANAGER:
+        _render_forbidden_page()
+        return None
+
+    render()
+    return None
 
 
 def _load_dashboard_data(
@@ -247,50 +229,47 @@ def _load_dashboard_data(
             )
             application_stats = _application_service.get_dashboard_stats(session)
             job_stats = _job_posting_service.get_dashboard_stats(session)
-            selected_row = None
-            if application_id is not None and (
-                job_posting_id is None
-                or _find_dashboard_row(rows, application_id) is not None
-            ):
-                try:
-                    selected_row = _application_service.get_dashboard_detail_row(
-                        session,
-                        application_id,
-                    )
-                except NotFoundError:
-                    selected_row = None
+            selected_row = _load_selected_application(
+                session,
+                rows=rows,
+                application_id=application_id,
+                job_posting_id=job_posting_id,
+            )
     except Exception:
         _logger.exception("Failed to load HR dashboard data")
-        notify(
-            "Das Dashboard konnte nicht geladen werden.",
-            kind="negative",
-        )
+        notify("Das Dashboard konnte nicht geladen werden.", kind="negative")
         return None
 
     return DashboardData(
         rows=rows,
         selected_row=selected_row,
-        stats=_build_dashboard_stats(application_stats, job_stats),
+        application_stats=application_stats,
+        job_stats=job_stats,
         postings=postings,
         job_postings=job_postings,
     )
 
 
-def _require_authenticated_dashboard_user(
-    redirect_to: str,
-) -> RedirectResponse | None:
-    if is_authenticated():
+def _load_selected_application(
+    session,
+    *,
+    rows: list[ApplicationDashboardRow],
+    application_id: int | None,
+    job_posting_id: int | None,
+) -> ApplicationDashboardDetailRow | None:
+    if application_id is None:
         return None
-    return RedirectResponse(auth_login_path(redirect_to))
-
-
-def _render_dashboard_header() -> None:
-    render_dashboard_header(on_logout=logout_current_user)
+    if job_posting_id is not None and not any(row.id == application_id for row in rows):
+        return None
+    try:
+        return _application_service.get_dashboard_detail_row(session, application_id)
+    except NotFoundError:
+        return None
 
 
 def _render_forbidden_page() -> None:
-    with ui.column().classes("eh-dashboard-page"):
-        _render_dashboard_header()
+    with ui.column().classes("eh-page"):
+        render_dashboard_header(on_logout=logout_current_user)
         with ui.column().classes("eh-dashboard-main"):
             with ui.column().classes("eh-dashboard-empty-card"):
                 ui.label("Kein Zugriff").classes("eh-h2")
@@ -338,44 +317,27 @@ def _render_application_not_found(
         ).classes("eh-applicant-back-button")
 
 
-def _build_dashboard_stats(
+_STAT_CARDS: tuple[tuple[str, str, str, str], ...] = (
+    ("Aktive Stellen", "active_jobs", "description", "primary"),
+    ("Bewerbungen gesamt", "total_applications", "groups", "primary"),
+    ("Engere Auswahl", "shortlisted", "visibility", "success"),
+    ("In Prüfung", "under_review", "filter_alt", "warning"),
+)
+
+
+def _render_stats(
     application_stats: ApplicationDashboardStats,
     job_stats: JobPostingDashboardStats,
-) -> DashboardStats:
-    return DashboardStats(
-        active_jobs=job_stats.active_jobs,
-        total_applications=application_stats.total_applications,
-        shortlisted=application_stats.shortlisted,
-        under_review=application_stats.under_review,
-    )
-
-
-def _render_stats(stats: DashboardStats) -> None:
+) -> None:
+    stats = {
+        "active_jobs": job_stats.active_jobs,
+        "total_applications": application_stats.total_applications,
+        "shortlisted": application_stats.shortlisted,
+        "under_review": application_stats.under_review,
+    }
     with ui.element("section").classes("eh-dashboard-stat-grid"):
-        _render_stat_card(
-            "Aktive Stellen",
-            str(stats.active_jobs),
-            "description",
-            "primary",
-        )
-        _render_stat_card(
-            "Bewerbungen gesamt",
-            str(stats.total_applications),
-            "groups",
-            "primary",
-        )
-        _render_stat_card(
-            "Engere Auswahl",
-            str(stats.shortlisted),
-            "visibility",
-            "success",
-        )
-        _render_stat_card(
-            "In Prüfung",
-            str(stats.under_review),
-            "filter_alt",
-            "warning",
-        )
+        for label, key, icon, variant in _STAT_CARDS:
+            _render_stat_card(label, str(stats[key]), icon, variant)
 
 
 def _render_stat_card(label: str, value: str, icon: str, variant: str) -> None:
@@ -390,51 +352,37 @@ def _render_stat_card(label: str, value: str, icon: str, variant: str) -> None:
 
 def _render_tabs(current_view: str) -> None:
     with ui.row().classes("eh-dashboard-tabs"):
-        jobs_classes = "eh-dashboard-tab"
-        if current_view == "jobs":
-            jobs_classes += " eh-dashboard-tab-active"
-        applicants_classes = "eh-dashboard-tab"
-        if current_view == "applicants":
-            applicants_classes += " eh-dashboard-tab-active"
+        _render_tab("jobs", "description", "Stellenanzeigen", current_view)
+        _render_tab("applicants", "groups", "Bewerbungen", current_view)
 
-        jobs_tab = ui.element("button").props("type=button").classes(jobs_classes)
-        jobs_tab.on(
-            "click",
-            lambda _: ui.navigate.to(_dashboard_path()),
-        )
-        with jobs_tab:
-            ui.icon("description")
-            ui.label("Stellenanzeigen")
-        applicants_tab = (
-            ui.element("button").props("type=button").classes(applicants_classes)
-        )
-        applicants_tab.on(
-            "click",
-            lambda _: ui.navigate.to(_dashboard_path(view="applicants")),
-        )
-        with applicants_tab:
-            ui.icon("groups")
-            ui.label("Bewerbungen")
+
+def _render_tab(view: str, icon: str, label: str, current_view: str) -> None:
+    classes = "eh-dashboard-tab"
+    if current_view == view:
+        classes += " eh-dashboard-tab-active"
+    target = dashboard_path() if view == "jobs" else dashboard_path(view=view)
+    tab = ui.element("button").props("type=button").classes(classes)
+    tab.on("click", lambda _: ui.navigate.to(target))
+    with tab:
+        ui.icon(icon)
+        ui.label(label)
 
 
 def _build_application_resume_response(application_id: str) -> Response:
-    parsed_application_id = _valid_positive_int(application_id)
-    if parsed_application_id is None:
+    parsed_id = valid_positive_int(application_id)
+    if parsed_id is None:
         return Response(status_code=404)
 
     if not is_authenticated():
         return RedirectResponse(
-            auth_login_path(_application_resume_preview_path(parsed_application_id))
+            auth_login_path(application_resume_preview_path(parsed_id))
         )
     if get_role() != ROLE_HR_MANAGER:
         return Response(status_code=403)
 
     try:
         with get_session() as session:
-            resume_file = _application_service.get_resume_file(
-                session,
-                parsed_application_id,
-            )
+            resume_file = _application_service.get_resume_file(session, parsed_id)
     except NotFoundError:
         return Response(status_code=404)
     except Exception:
@@ -451,15 +399,3 @@ def _build_application_resume_response(application_id: str) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
-
-
-def _find_dashboard_row(
-    rows: list[ApplicationDashboardRow],
-    application_id: int | None,
-) -> ApplicationDashboardRow | None:
-    if application_id is None:
-        return None
-    for row in rows:
-        if row.id == application_id:
-            return row
-    return None

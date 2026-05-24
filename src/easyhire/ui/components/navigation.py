@@ -8,8 +8,8 @@ from easyhire.ui.components.buttons import action_button
 
 
 def render_public_header(*, redirect_to: str = "/") -> None:
-    with ui.element("header").classes("eh-jobs-header"):
-        with ui.row().classes("eh-jobs-container eh-jobs-nav"):
+    with ui.element("header").classes("eh-page-header"):
+        with ui.row().classes("eh-page-container eh-page-nav"):
             easyhire_brand()
             render_public_auth_actions(
                 redirect_to=redirect_to,
@@ -56,8 +56,8 @@ def render_public_auth_actions(
 
 
 def render_dashboard_header(*, on_logout: Callable[[], None]) -> None:
-    with ui.element("header").classes("eh-dashboard-header"):
-        with ui.row().classes("eh-dashboard-container eh-dashboard-nav"):
+    with ui.element("header").classes("eh-page-header"):
+        with ui.row().classes("eh-page-container eh-page-nav"):
             easyhire_brand("HR-Dashboard")
 
             action_button(

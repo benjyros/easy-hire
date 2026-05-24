@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from nicegui import ui
 
 
@@ -14,20 +17,33 @@ def empty_state(
         ui.label(body).classes(body_class)
 
 
-def card_header(
-    title: str,
-    subtitle: str | None = None,
+@contextmanager
+def card(
     *,
-    classes: str,
-    title_group_class: str,
-    title_class: str,
-    subtitle_class: str,
-) -> None:
-    with ui.row().classes(classes):
-        with ui.column().classes(title_group_class):
-            ui.label(title).classes(title_class)
-            if subtitle:
-                ui.label(subtitle).classes(subtitle_class)
+    title: str | None = None,
+    subtitle: str | None = None,
+    classes: str = "eh-card",
+) -> Iterator[ui.column]:
+    """Render a card surface.
+
+    If ``title`` is given, a standard ``eh-card-header`` with title (and
+    optional subtitle) is emitted automatically. For headers that also need
+    actions or badges, omit ``title`` and render the header manually using
+    :func:`card_title_block` inside an ``eh-card-header`` row.
+    """
+    with ui.column().classes(classes) as column:
+        if title is not None:
+            with ui.row().classes("eh-card-header"):
+                card_title_block(title, subtitle)
+        yield column
+
+
+def card_title_block(title: str, subtitle: str | None = None) -> None:
+    """Title + optional subtitle column used inside ``eh-card-header`` rows."""
+    with ui.column().classes("eh-card-title-group"):
+        ui.label(title).classes("eh-card-title")
+        if subtitle:
+            ui.label(subtitle).classes("eh-card-subtitle")
 
 
 def icon_text(

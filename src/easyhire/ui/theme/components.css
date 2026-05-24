@@ -7,6 +7,47 @@
   gap: 32px;
 }
 
+@media (min-width: 768px) {
+  .eh-page-shell {
+    padding: 24px 24px 48px;
+  }
+}
+
+.eh-page {
+  width: 100%;
+  min-height: 100vh;
+  gap: 0;
+  background: var(--eh-background);
+}
+
+.eh-page-header {
+  width: 100%;
+  border-bottom: 1px solid var(--eh-border);
+  background: var(--eh-card);
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-page-nav {
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.eh-page-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* NiceGUI wraps page content in `.nicegui-content` with default padding.
+   Full-bleed pages override it through their root class. */
+.nicegui-content:has(.eh-page),
+.nicegui-content:has(.eh-auth-page) {
+  padding: 0;
+}
+
 .eh-section {
   width: 100%;
   gap: 16px;
@@ -24,6 +65,7 @@
   gap: 16px;
 }
 
+/* Card surface family. Use the `.eh-card-*` classes via the `card()` helper. */
 .eh-card,
 .eh-auth-card,
 .eh-dashboard-stat-card,
@@ -44,6 +86,43 @@
 
 .eh-card {
   padding: 16px;
+}
+
+.eh-card-header {
+  width: 100%;
+  min-height: 80px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--eh-border);
+  padding: 24px;
+}
+
+.eh-card-title-group {
+  gap: 4px;
+  min-width: 0;
+}
+
+.eh-card-title {
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.eh-card-subtitle {
+  overflow-wrap: anywhere;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eh-card-body {
+  width: 100%;
+  gap: 16px;
+  padding: 24px;
 }
 
 .eh-surface-muted {
@@ -168,12 +247,6 @@
   font-weight: 500;
 }
 
-@media (min-width: 768px) {
-  .eh-page-shell {
-    padding: 24px 24px 48px;
-  }
-}
-
 .eh-brand {
   min-width: 0;
 }
@@ -264,8 +337,3 @@
   font-weight: 600;
   line-height: 1.45;
 }
-
-.nicegui-content:has(.eh-auth-page) {
-  padding: 0;
-}
-

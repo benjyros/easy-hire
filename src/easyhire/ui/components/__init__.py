@@ -6,11 +6,12 @@ from easyhire.ui.components.navigation import (
     render_public_header,
 )
 from easyhire.ui.components.notifications import consume_flash, flash, notify
-from easyhire.ui.components.surfaces import card_header, empty_state, icon_text
+from easyhire.ui.components.surfaces import card, card_title_block, empty_state, icon_text
 
 __all__ = [
     "action_button",
-    "card_header",
+    "card",
+    "card_title_block",
     "consume_flash",
     "easyhire_brand",
     "empty_state",

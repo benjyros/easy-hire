@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from nicegui import ui
@@ -8,28 +8,23 @@ from nicegui import ui
 from easyhire.core.session_state import get_candidate_id, get_role, is_authenticated
 from easyhire.db.models.user_account import ROLE_CANDIDATE
 from easyhire.db.session import get_session
-from easyhire.services import (
-    JobPostingRead,
-    JobPostingService,
-)
-from easyhire.ui.components import action_button, notify
+from easyhire.services import JobPostingRead, JobPostingService
+from easyhire.ui.components import action_button, card, notify
 from easyhire.ui.components.navigation import (
     render_public_auth_actions,
     render_public_header,
 )
 from easyhire.ui.components.surfaces import empty_state
-from easyhire.ui.pages.auth import (
-    auth_login_path,
-)
+from easyhire.ui.pages.auth import auth_login_path
 from easyhire.ui.pages.dashboard_shared import (
-    EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
-    LOCATION_TYPE_LABELS as _LOCATION_TYPE_LABELS,
+    EMPLOYMENT_TYPE_LABELS,
+    LOCATION_TYPE_LABELS,
     format_salary_for_posting,
 )
 from easyhire.ui.pages.home_application_form import render_application_form
 from easyhire.ui.theme import apply_theme
 from easyhire.utils.formatting import format_date
-from easyhire.utils.parsing import parse_positive_int as _valid_positive_int
+from easyhire.utils.parsing import parse_positive_int
 
 _logger = logging.getLogger(__name__)
 _job_posting_service = JobPostingService()
@@ -39,65 +34,20 @@ _ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
 _ALL_LOCATIONS_LABEL = "Alle Standorte"
 
 
-@dataclass
-class _JobListState:
+@dataclass(frozen=True)
+class _JobFilter:
     query: str = ""
     department: str = ""
     location: str = ""
-    is_application_visible: bool = False
 
-    def filtered(self, postings: tuple[JobPostingRead, ...]) -> tuple[JobPostingRead, ...]:
-        return tuple(posting for posting in postings if _matches_filters(posting, self))
-
-    def set_filter(self, name: str, value: str | None) -> None:
-        normalized_value = (value or "").strip().lower()
-        if name == "query":
-            self.query = normalized_value
-        elif name == "department":
-            self.department = normalized_value
-        elif name == "location":
-            self.location = normalized_value
-
-
-def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
-    try:
-        with get_session() as session:
-            return tuple(_job_posting_service.list_published(session))
-    except Exception:
-        _logger.exception("Failed to load published job postings")
-        notify(
-            "Die offenen Stellen konnten nicht geladen werden.",
-            kind="negative",
-        )
-        return None
-
-
-def _build_department_options(
-    postings: tuple[JobPostingRead, ...],
-) -> dict[str, str]:
-    options = {"": _ALL_DEPARTMENTS_LABEL}
-    departments = {
-        posting.department.strip()
-        for posting in postings
-        if posting.department and posting.department.strip()
-    }
-    for department in sorted(departments, key=str.casefold):
-        options[department.lower()] = department
-    return options
-
-
-def _build_location_options(
-    postings: tuple[JobPostingRead, ...],
-) -> dict[str, str]:
-    options = {"": _ALL_LOCATIONS_LABEL}
-    locations = {
-        posting.location.strip()
-        for posting in postings
-        if posting.location and posting.location.strip()
-    }
-    for location in sorted(locations, key=str.casefold):
-        options[location.lower()] = location
-    return options
+    def matches(self, posting: JobPostingRead) -> bool:
+        if self.query and self.query not in _searchable_job_text(posting):
+            return False
+        if self.department and posting.department.strip().lower() != self.department:
+            return False
+        if self.location and posting.location.strip().lower() != self.location:
+            return False
+        return True
 
 
 def register_home_page() -> None:
@@ -108,149 +58,180 @@ def register_home_page() -> None:
         return
     _is_home_page_registered = True
 
-    def public_jobs_page(job_id: str | None = None, apply: str | None = None) -> None:
-        apply_theme()
+    ui.page("/")(_public_jobs_page)
 
-        loaded_postings = _load_published_job_postings()
-        load_failed = loaded_postings is None
-        postings = loaded_postings or ()
-        selected_job_id = _valid_positive_int(job_id)
-        has_job_id_parameter = job_id is not None
-        department_options = _build_department_options(postings)
-        location_options = _build_location_options(postings)
-        state = _JobListState()
-        summary_panel = None
-        job_list_panel = None
-        detail_panel = None
 
-        def get_filtered_postings() -> tuple[JobPostingRead, ...]:
-            return state.filtered(postings)
+def _public_jobs_page(job_id: str | None = None, apply: str | None = None) -> None:
+    apply_theme()
 
-        def render_job_list() -> None:
-            assert summary_panel is not None
-            assert job_list_panel is not None
+    postings = _load_published_job_postings()
+    if postings is None:
+        _render_load_failure_view()
+        return
 
-            filtered_postings = get_filtered_postings()
-            summary_panel.clear()
-            with summary_panel:
-                _render_summary(len(filtered_postings))
+    selected_id = parse_positive_int(job_id)
+    if job_id is not None:
+        _render_detail_view(
+            postings=postings,
+            selected_id=selected_id,
+            auto_apply=apply == "1",
+        )
+        return
 
-            job_list_panel.clear()
-            with job_list_panel:
-                if not filtered_postings:
-                    _render_empty_state(
-                        "Keine passenden Stellen.",
-                        (
-                            "Versuche ein anderes Stichwort, einen anderen Bereich "
-                            "oder Standort."
-                        ),
-                    )
-                    return
+    _render_listing_view(postings)
 
-                with ui.column().classes("eh-jobs-list"):
-                    for posting in filtered_postings:
-                        _render_job_card(
-                            posting,
-                            on_toggle=lambda p=posting: toggle_posting_details(p),
-                        )
 
-        def render_job_detail(posting: JobPostingRead) -> None:
-            assert detail_panel is not None
+def _render_load_failure_view() -> None:
+    with ui.column().classes("eh-page"):
+        render_public_header(redirect_to="/")
+        with ui.column().classes("eh-jobs-main"):
+            _render_empty_state(
+                "Stellen konnten nicht geladen werden.",
+                "Bitte lade die Seite neu oder versuche es später erneut.",
+            )
 
-            detail_panel.clear()
-            with detail_panel:
-                _render_job_detail_page(
-                    posting,
-                    is_application_visible=state.is_application_visible,
-                    show_application_section=_show_application_section_for_current_user(),
-                    on_apply=lambda p=posting: toggle_application_form(p),
-                )
 
-        def update_filter(name: str, value: str | None) -> None:
-            state.set_filter(name, value)
-            render_job_list()
-
-        def toggle_posting_details(posting: JobPostingRead) -> None:
-            ui.navigate.to(_jobs_path(posting))
-
-        def toggle_application_form(posting: JobPostingRead) -> None:
-            if not _show_application_section_for_current_user():
-                return
-
-            if state.is_application_visible:
-                state.is_application_visible = False
-                render_job_detail(posting)
-                return
-
-            candidate_id = _current_candidate_id_for_application(posting)
-            if candidate_id is None:
-                return
-
-            state.is_application_visible = True
-            render_job_detail(posting)
-
-        with ui.column().classes("eh-jobs-page"):
-            initial_posting = _find_posting(postings, selected_job_id)
-
-            if load_failed:
-                _render_header()
-                with ui.column().classes("eh-jobs-main"):
-                    _render_empty_state(
-                        "Stellen konnten nicht geladen werden.",
-                        "Bitte lade die Seite neu oder versuche es später erneut.",
-                    )
-                return
-
-            if has_job_id_parameter:
-                if initial_posting is None:
-                    _render_header()
-                    with ui.column().classes("eh-jobs-main"):
-                        _render_job_detail_missing()
-                    return
-
-                if (
-                    apply == "1"
-                    and _show_application_section_for_current_user()
-                    and _current_candidate_id_from_session() is not None
-                ):
-                    state.is_application_visible = True
-
-                _render_job_detail_header(initial_posting)
-                with ui.column().classes("eh-job-detail-main"):
-                    detail_panel = ui.column().classes("eh-job-detail-page-shell")
-                    render_job_detail(initial_posting)
-                return
-
-            _render_header()
+def _render_detail_view(
+    *,
+    postings: tuple[JobPostingRead, ...],
+    selected_id: int | None,
+    auto_apply: bool,
+) -> None:
+    posting = _find_posting(postings, selected_id)
+    with ui.column().classes("eh-page"):
+        if posting is None:
+            render_public_header(redirect_to="/")
             with ui.column().classes("eh-jobs-main"):
-                _render_filters(
-                    on_change=update_filter,
-                    department_options=department_options,
-                    location_options=location_options,
-                )
-                summary_panel = ui.column().classes("eh-jobs-summary-shell")
-                job_list_panel = ui.column().classes("eh-jobs-list-shell")
+                _render_job_detail_missing()
+            return
 
-                if not postings:
-                    summary_panel.clear()
-                    with summary_panel:
-                        _render_summary(0)
-                    job_list_panel.clear()
-                    with job_list_panel:
-                        _render_empty_state()
+        _render_job_detail_header(posting)
+        show_application = (
+            auto_apply
+            and _show_application_section_for_current_user()
+            and _current_candidate_id_from_session() is not None
+        )
+        is_application_visible = {"value": show_application}
+
+        with ui.column().classes("eh-job-detail-main"):
+            detail_panel = ui.column().classes("eh-job-detail-page-shell")
+
+            def render() -> None:
+                detail_panel.clear()
+                with detail_panel:
+                    _render_job_detail_page(
+                        posting,
+                        is_application_visible=is_application_visible["value"],
+                        show_application_section=(
+                            _show_application_section_for_current_user()
+                        ),
+                        on_apply=toggle_application_form,
+                    )
+
+            def toggle_application_form() -> None:
+                if not _show_application_section_for_current_user():
                     return
+                if is_application_visible["value"]:
+                    is_application_visible["value"] = False
+                    render()
+                    return
+                if _current_candidate_id_for_application(posting) is None:
+                    return
+                is_application_visible["value"] = True
+                render()
 
-                render_job_list()
-
-    ui.page("/")(public_jobs_page)
+            render()
 
 
-def _render_header() -> None:
-    render_public_header(redirect_to="/")
+def _render_listing_view(postings: tuple[JobPostingRead, ...]) -> None:
+    filter_state = {"value": _JobFilter()}
+    department_options = _build_filter_options(
+        postings, attribute="department", all_label=_ALL_DEPARTMENTS_LABEL
+    )
+    location_options = _build_filter_options(
+        postings, attribute="location", all_label=_ALL_LOCATIONS_LABEL
+    )
+
+    with ui.column().classes("eh-page"):
+        render_public_header(redirect_to="/")
+
+        with ui.column().classes("eh-jobs-main"):
+            summary_panel = ui.column().classes("eh-jobs-summary-shell")
+            job_list_panel = ui.column().classes("eh-jobs-list-shell")
+
+            def render() -> None:
+                filtered = tuple(p for p in postings if filter_state["value"].matches(p))
+                summary_panel.clear()
+                with summary_panel:
+                    _render_summary(len(filtered))
+                job_list_panel.clear()
+                with job_list_panel:
+                    if not postings:
+                        _render_empty_state()
+                    elif not filtered:
+                        _render_empty_state(
+                            "Keine passenden Stellen.",
+                            "Versuche ein anderes Stichwort, einen anderen Bereich "
+                            "oder Standort.",
+                        )
+                    else:
+                        with ui.column().classes("eh-jobs-list"):
+                            for posting in filtered:
+                                _render_job_card(posting)
+
+            def update_filter(field: str, value: str | None) -> None:
+                normalized = (value or "").strip().lower()
+                if field == "department":
+                    selected = _selected_filter_value(department_options, value)
+                    filter_state["value"] = replace(
+                        filter_state["value"], department=selected
+                    )
+                elif field == "location":
+                    selected = _selected_filter_value(location_options, value)
+                    filter_state["value"] = replace(
+                        filter_state["value"], location=selected
+                    )
+                else:
+                    filter_state["value"] = replace(filter_state["value"], query=normalized)
+                render()
+
+            _render_filters(
+                on_change=update_filter,
+                department_options=department_options,
+                location_options=location_options,
+            )
+            render()
+
+
+def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
+    try:
+        with get_session() as session:
+            return tuple(_job_posting_service.list_published(session))
+    except Exception:
+        _logger.exception("Failed to load published job postings")
+        notify("Die offenen Stellen konnten nicht geladen werden.", kind="negative")
+        return None
+
+
+def _build_filter_options(
+    postings: tuple[JobPostingRead, ...],
+    *,
+    attribute: str,
+    all_label: str,
+) -> dict[str, str]:
+    values = {
+        value.strip()
+        for posting in postings
+        if (value := getattr(posting, attribute)) and value.strip()
+    }
+    options = {"": all_label}
+    for value in sorted(values, key=str.casefold):
+        options[value.lower()] = value
+    return options
 
 
 def _render_job_detail_header(posting: JobPostingRead) -> None:
-    with ui.element("header").classes("eh-job-detail-header"):
+    with ui.element("header").classes("eh-page-header"):
         with ui.column().classes("eh-job-detail-header-inner"):
             with ui.row().classes("eh-job-detail-header-row"):
                 action_button(
@@ -287,22 +268,15 @@ def _render_filters(
                     "eh-jobs-filter-input"
                 )
 
-            ui.select(
-                list(department_options.values()),
-                value=department_options[""],
-                on_change=lambda event: on_change(
-                    "department",
-                    _selected_filter_value(department_options, event.value),
-                ),
-            ).props("outlined dense").classes("eh-jobs-filter-select")
-            ui.select(
-                list(location_options.values()),
-                value=location_options[""],
-                on_change=lambda event: on_change(
-                    "location",
-                    _selected_filter_value(location_options, event.value),
-                ),
-            ).props("outlined dense").classes("eh-jobs-filter-select")
+            for name, options in (
+                ("department", department_options),
+                ("location", location_options),
+            ):
+                ui.select(
+                    list(options.values()),
+                    value=options[""],
+                    on_change=lambda event, n=name: on_change(n, event.value),
+                ).props("outlined dense").classes("eh-jobs-filter-select")
 
 
 def _render_summary(job_count: int) -> None:
@@ -322,11 +296,7 @@ def _render_empty_state(
     empty_state(title, body, classes="eh-jobs-empty-card")
 
 
-def _render_job_card(
-    posting: JobPostingRead,
-    *,
-    on_toggle: Callable[[], None],
-) -> None:
+def _render_job_card(posting: JobPostingRead) -> None:
     with ui.column().classes("eh-job-card"):
         with ui.row().classes("eh-job-card-header"):
             with ui.column().classes("eh-job-title-group"):
@@ -350,7 +320,7 @@ def _render_job_card(
                         "Details anzeigen",
                         variant="outline",
                         icon="visibility",
-                        on_click=on_toggle,
+                        on_click=lambda p=posting: ui.navigate.to(_jobs_path(p)),
                     ).classes("eh-jobs-detail-button")
 
 
@@ -362,12 +332,22 @@ def _render_job_detail_page(
     on_apply: Callable[[], None],
 ) -> None:
     with ui.column().classes("eh-job-detail-page"):
-        _render_job_detail_content(
-            posting,
-            is_application_visible=is_application_visible,
-            show_application_section=show_application_section,
-            on_apply=on_apply,
-        )
+        with ui.column().classes("eh-job-detail-stack"):
+            _render_job_overview(posting)
+            _render_detail_text_card("Stellenbeschreibung", posting.description)
+            if posting.responsibilities_text:
+                _render_detail_list_card(
+                    "Aufgaben", posting.responsibilities_text, marker="check"
+                )
+            _render_detail_list_card(
+                "Anforderungen", posting.requirements_text, marker="check"
+            )
+            if posting.nice_to_have_text:
+                _render_detail_list_card(
+                    "Wünschenswert", posting.nice_to_have_text, marker="bullet"
+                )
+            if show_application_section and not is_application_visible:
+                _render_application_cta(on_apply)
 
         if show_application_section and is_application_visible:
             render_application_form(
@@ -391,40 +371,8 @@ def _render_job_detail_missing() -> None:
         )
 
 
-def _render_job_detail_content(
-    posting: JobPostingRead,
-    *,
-    is_application_visible: bool,
-    show_application_section: bool,
-    on_apply: Callable[[], None],
-) -> None:
-    with ui.column().classes("eh-job-detail-stack"):
-        _render_job_overview(posting)
-        _render_detail_text_card("Stellenbeschreibung", posting.description)
-        if posting.responsibilities_text:
-            _render_detail_list_card(
-                "Aufgaben",
-                posting.responsibilities_text,
-                marker="check",
-            )
-        _render_detail_list_card(
-            "Anforderungen",
-            posting.requirements_text,
-            marker="check",
-        )
-        if posting.nice_to_have_text:
-            _render_detail_list_card(
-                "Wünschenswert",
-                posting.nice_to_have_text,
-                marker="bullet",
-            )
-        if show_application_section and not is_application_visible:
-            _render_application_cta(on_apply)
-
-
 def _render_job_overview(posting: JobPostingRead) -> None:
-    with ui.column().classes("eh-job-detail-card"):
-        _render_detail_card_header("Stellenübersicht")
+    with card(title="Stellenübersicht", classes="eh-job-detail-card"):
         with ui.element("div").classes("eh-job-overview-grid"):
             _render_overview_item("location_on", "Standort", _format_location(posting))
             _render_overview_item(
@@ -454,29 +402,16 @@ def _render_overview_item(icon: str, label: str, value: str) -> None:
 
 
 def _render_detail_text_card(title: str, body: str) -> None:
-    with ui.column().classes("eh-job-detail-card"):
-        _render_detail_card_header(title)
+    with card(title=title, classes="eh-job-detail-card"):
         with ui.column().classes("eh-job-detail-card-body"):
             ui.label(body).classes("eh-job-detail-body")
 
 
-def _render_detail_list_card(
-    title: str,
-    body: str,
-    *,
-    marker: str,
-) -> None:
-    with ui.column().classes("eh-job-detail-card"):
-        _render_detail_card_header(title)
+def _render_detail_list_card(title: str, body: str, *, marker: str) -> None:
+    with card(title=title, classes="eh-job-detail-card"):
         with ui.column().classes("eh-job-detail-card-body eh-job-detail-list"):
             for item in _detail_items(body):
                 _render_detail_list_item(item, marker=marker)
-
-
-def _render_detail_card_header(title: str) -> None:
-    with ui.row().classes("eh-job-detail-card-header"):
-        with ui.column().classes("eh-job-detail-card-title-group"):
-            ui.label(title).classes("eh-job-detail-title")
 
 
 def _render_detail_list_item(text: str, *, marker: str) -> None:
@@ -508,9 +443,8 @@ def _detail_items(body: str) -> tuple[str, ...]:
     items = []
     for line in body.splitlines():
         item = line.strip()
-        if not item:
-            continue
-        items.append(item.lstrip("-•*✓ ").strip())
+        if item:
+            items.append(item.lstrip("-•*✓ ").strip())
     return tuple(items) or (body.strip(),)
 
 
@@ -538,7 +472,7 @@ def _current_candidate_id_for_application(
         notify("Nur Bewerberkonten können Bewerbungen einreichen.", kind="warning")
         return None
 
-    candidate_id = _valid_positive_int(get_candidate_id())
+    candidate_id = parse_positive_int(get_candidate_id())
     if candidate_id is None:
         notify(
             "Deine Bewerber-Sitzung ist unvollständig. Bitte melde dich erneut an.",
@@ -552,8 +486,7 @@ def _current_candidate_id_for_application(
 def _current_candidate_id_from_session() -> int | None:
     if not is_authenticated() or get_role() != ROLE_CANDIDATE:
         return None
-
-    return _valid_positive_int(get_candidate_id())
+    return parse_positive_int(get_candidate_id())
 
 
 def _find_posting(
@@ -562,24 +495,7 @@ def _find_posting(
 ) -> JobPostingRead | None:
     if posting_id is None:
         return None
-
-    for posting in postings:
-        if posting.id == posting_id:
-            return posting
-    return None
-
-
-def _matches_filters(
-    posting: JobPostingRead,
-    state: _JobListState,
-) -> bool:
-    if state.query and state.query not in _searchable_job_text(posting):
-        return False
-    if state.department and posting.department.strip().lower() != state.department:
-        return False
-    if state.location and posting.location.strip().lower() != state.location:
-        return False
-    return True
+    return next((p for p in postings if p.id == posting_id), None)
 
 
 def _selected_filter_value(options: dict[str, str], selected: object) -> str:
@@ -606,7 +522,6 @@ def _searchable_job_text(posting: JobPostingRead) -> str:
 def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) -> str:
     if posting is None:
         return "/"
-
     path = f"/?job_id={posting.id}"
     if apply:
         path = f"{path}&apply=1"
@@ -614,14 +529,14 @@ def _jobs_path(posting: JobPostingRead | None = None, *, apply: bool = False) ->
 
 
 def _format_location(posting: JobPostingRead) -> str:
-    location_type = _LOCATION_TYPE_LABELS.get(posting.location_type)
+    location_type = LOCATION_TYPE_LABELS.get(posting.location_type)
     if location_type and location_type.lower() not in posting.location.lower():
         return f"{posting.location} ({location_type})"
     return posting.location
 
 
 def _format_employment_type(posting: JobPostingRead) -> str:
-    return _EMPLOYMENT_TYPE_LABELS.get(posting.employment_type, posting.employment_type)
+    return EMPLOYMENT_TYPE_LABELS.get(posting.employment_type, posting.employment_type)
 
 
 def _format_posted_date(published_at: datetime | None) -> str:

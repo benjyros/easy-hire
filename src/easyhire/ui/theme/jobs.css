@@ -1,33 +1,11 @@
 /* Public job listing, job detail, and application form styles. */
 
-.eh-jobs-page {
-  width: 100%;
-  min-height: 100vh;
-  gap: 0;
-  background: var(--eh-background);
-}
-
-.eh-jobs-container,
 .eh-jobs-main {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-}
-
-.eh-jobs-header {
-  position: relative;
-  width: 100%;
-  border-bottom: 1px solid var(--eh-border);
-  background: var(--eh-card);
-  box-shadow: var(--eh-shadow-sm);
-}
-
-.eh-jobs-nav {
-  min-height: 76px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 24px;
+  gap: 0;
+  padding: 32px 24px 48px;
 }
 
 .eh-jobs-header-actions {
@@ -56,11 +34,6 @@
   min-height: 36px;
   padding: 8px 16px;
   border-radius: var(--eh-radius);
-}
-
-.eh-jobs-main {
-  gap: 0;
-  padding: 32px 24px 48px;
 }
 
 .eh-jobs-filter-card {
@@ -230,17 +203,6 @@
   line-height: 1.625;
 }
 
-.eh-selected-apply-button {
-  min-height: 36px;
-}
-
-.eh-job-detail-header {
-  width: 100%;
-  border-bottom: 1px solid var(--eh-border);
-  background: var(--eh-card);
-  box-shadow: var(--eh-shadow-sm);
-}
-
 .eh-job-detail-header-inner {
   width: 100%;
   gap: 20px;
@@ -308,27 +270,6 @@
 .eh-job-detail-card {
   overflow: hidden;
   gap: 0;
-}
-
-.eh-job-detail-card-header {
-  width: 100%;
-  min-height: 84px;
-  align-items: center;
-  border-bottom: 1px solid var(--eh-border);
-  padding: 24px;
-}
-
-.eh-job-detail-card-title-group {
-  gap: 4px;
-  min-width: 0;
-}
-
-.eh-job-detail-title {
-  color: var(--eh-foreground);
-  font-family: var(--font-plus-jakarta);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
 }
 
 .eh-job-detail-card-body {
@@ -603,14 +544,6 @@
   flex-wrap: wrap;
 }
 
-.eh-job-card-action-group {
-  width: fit-content;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .eh-jobs-detail-button {
   min-height: 36px;
   align-self: flex-start;
@@ -623,4 +556,3 @@
   background: var(--eh-primary);
   color: var(--eh-primary-foreground);
 }
-

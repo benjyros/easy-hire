@@ -4,18 +4,18 @@ from nicegui import ui
 
 from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.services import JobPostingRead
-from easyhire.ui.components import action_button, notify
+from easyhire.ui.components import action_button, card, card_title_block, notify
 from easyhire.ui.components.surfaces import empty_state
 from easyhire.ui.pages.dashboard_shared import (
-    EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
-    JOB_STATUS_LABELS as _JOB_STATUS_LABELS,
-    dashboard_path as _dashboard_path,
+    EMPLOYMENT_TYPE_LABELS,
+    JOB_STATUS_LABELS,
+    dashboard_path,
     format_salary_for_posting,
-    job_create_path as _job_create_path,
-    job_edit_path as _job_edit_path,
-    render_job_status_badge as _render_job_status_badge,
+    job_create_path,
+    job_edit_path,
+    render_job_status_badge,
     selected_job_status_value,
-    valid_positive_int as _valid_positive_int,
+    valid_positive_int,
 )
 from easyhire.utils.formatting import format_date
 
@@ -26,21 +26,15 @@ def render_job_openings(
     postings: list[JobPostingRead],
     *,
     selected_job_status: str | None,
-    has_any_postings: bool | None = None,
+    has_any_postings: bool,
 ) -> None:
-    has_any_postings = bool(postings) if has_any_postings is None else has_any_postings
-
-    with ui.column().classes("eh-dashboard-card"):
-        with ui.row().classes("eh-dashboard-card-header"):
-            with ui.column().classes("eh-dashboard-title-group"):
-                ui.label("Stellenanzeigen").classes("eh-h2")
-                ui.label("Verwalte deine Stellenanzeigen.").classes(
-                    "eh-body eh-text-muted"
-                )
+    with card(classes="eh-dashboard-card"):
+        with ui.row().classes("eh-card-header"):
+            card_title_block("Stellenanzeigen", "Verwalte deine Stellenanzeigen.")
             action_button(
                 "Neue Stelle",
                 icon="add",
-                on_click=lambda: ui.navigate.to(_job_create_path()),
+                on_click=lambda: ui.navigate.to(job_create_path()),
             ).classes("eh-dashboard-create-button")
 
         if not has_any_postings:
@@ -52,7 +46,7 @@ def render_job_openings(
             return
 
         if not postings:
-            status_label = _JOB_STATUS_LABELS.get(
+            status_label = JOB_STATUS_LABELS.get(
                 selected_job_status or "",
                 "diesem Status",
             )
@@ -68,17 +62,15 @@ def render_job_openings(
                 _render_job_opening_row(posting)
 
 
-def render_job_status_filter(
-    *,
-    selected_job_status: str | None,
-) -> None:
+def render_job_status_filter(*, selected_job_status: str | None) -> None:
+    options = {_ALL_JOB_STATUSES_VALUE: "Alle anzeigen", **JOB_STATUS_LABELS}
     with ui.row().classes("eh-dashboard-controls"):
         ui.select(
-            _build_job_status_options(),
+            options,
             label="Status filtern",
             value=selected_job_status or _ALL_JOB_STATUSES_VALUE,
             on_change=lambda event: ui.navigate.to(
-                _dashboard_path(job_status=selected_job_status_value(event.value))
+                dashboard_path(job_status=selected_job_status_value(event.value))
             ),
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
@@ -88,54 +80,49 @@ def _render_job_opening_row(posting: JobPostingRead) -> None:
         with ui.column().classes("eh-dashboard-job-copy"):
             with ui.row().classes("eh-dashboard-job-title-line"):
                 ui.label(posting.title).classes("eh-dashboard-job-title")
-                _render_job_status_badge(posting.status)
+                render_job_status_badge(posting.status)
 
             with ui.row().classes("eh-dashboard-job-meta"):
-                _render_job_meta_item("business", posting.department)
-                _render_job_meta_item("location_on", posting.location)
-                _render_job_meta_item(
-                    "schedule",
-                    _EMPLOYMENT_TYPE_LABELS.get(
-                        posting.employment_type,
-                        posting.employment_type,
-                    ),
-                )
-                _render_job_meta_item(
-                    "event",
-                    _format_job_posted(posting.published_at),
-                )
-                salary = format_salary_for_posting(posting)
-                if salary:
-                    _render_job_meta_item("attach_money", salary)
+                for icon, text in _job_meta_entries(posting):
+                    _render_job_meta_item(icon, text)
 
         with ui.row().classes("eh-dashboard-job-actions"):
             action_button(
                 "Bearbeiten",
                 variant="outline",
                 icon="edit",
-                on_click=lambda current_posting=posting: _open_job_editor(
-                    current_posting
-                ),
+                on_click=lambda p=posting: _open_job_editor(p),
             ).classes("eh-dashboard-row-action-button")
             action_button(
                 "Vorschau",
                 variant="outline",
                 icon="visibility",
-                on_click=lambda current_posting=posting: _preview_job_posting(
-                    current_posting
-                ),
+                on_click=lambda p=posting: _preview_job_posting(p),
             ).classes("eh-dashboard-row-action-button")
             action_button(
                 "Bewerbungen",
                 variant="outline",
                 icon="groups",
                 on_click=lambda posting_id=posting.id: ui.navigate.to(
-                    _dashboard_path(
-                        job_posting_id=posting_id,
-                        view="applicants",
-                    )
+                    dashboard_path(job_posting_id=posting_id, view="applicants")
                 ),
             ).classes("eh-dashboard-row-action-button")
+
+
+def _job_meta_entries(posting: JobPostingRead) -> list[tuple[str, str]]:
+    employment = EMPLOYMENT_TYPE_LABELS.get(
+        posting.employment_type, posting.employment_type
+    )
+    entries = [
+        ("business", posting.department),
+        ("location_on", posting.location),
+        ("schedule", employment),
+        ("event", _format_job_posted(posting.published_at)),
+    ]
+    salary = format_salary_for_posting(posting)
+    if salary:
+        entries.append(("attach_money", salary))
+    return entries
 
 
 def _render_job_meta_item(icon: str, text: str) -> None:
@@ -144,19 +131,12 @@ def _render_job_meta_item(icon: str, text: str) -> None:
         ui.label(text)
 
 
-def _build_job_status_options() -> dict[str, str]:
-    return {
-        _ALL_JOB_STATUSES_VALUE: "Alle anzeigen",
-        **_JOB_STATUS_LABELS,
-    }
-
-
 def _open_job_editor(posting: JobPostingRead) -> None:
-    posting_id = _valid_positive_int(posting.id)
+    posting_id = valid_positive_int(posting.id)
     if posting_id is None:
         notify("Diese Stellenanzeige kann nicht geöffnet werden.", kind="negative")
         return
-    ui.navigate.to(_job_edit_path(posting_id))
+    ui.navigate.to(job_edit_path(posting_id))
 
 
 def _preview_job_posting(posting: JobPostingRead) -> None:

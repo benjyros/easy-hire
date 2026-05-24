@@ -20,6 +20,8 @@ from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
 from easyhire.services import (
     ApplicationDashboardDetailRow,
     ApplicationDashboardRow,
+    ApplicationDashboardStats,
+    JobPostingDashboardStats,
     JobPostingRead,
 )
 from easyhire.ui.components import navigation as navigation_component
@@ -159,12 +161,12 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
         return dashboard_page.DashboardData(
             rows=visible_rows,
             selected_row=selected_row,
-            stats=dashboard_page.DashboardStats(
-                active_jobs=2,
+            application_stats=ApplicationDashboardStats(
                 total_applications=2,
                 shortlisted=0,
                 under_review=1,
             ),
+            job_stats=JobPostingDashboardStats(active_jobs=2),
             postings=postings,
             job_postings=postings,
         )
@@ -247,12 +249,12 @@ def test_hr_dashboard_uses_submitted_at_as_primary_sort(monkeypatch) -> None:
         return dashboard_page.DashboardData(
             rows=rows,
             selected_row=None,
-            stats=dashboard_page.DashboardStats(
-                active_jobs=1,
+            application_stats=ApplicationDashboardStats(
                 total_applications=2,
                 shortlisted=0,
                 under_review=0,
             ),
+            job_stats=JobPostingDashboardStats(active_jobs=1),
             postings=postings,
             job_postings=postings,
         )
@@ -295,12 +297,12 @@ def test_hr_dashboard_handles_empty_database(monkeypatch) -> None:
         return dashboard_page.DashboardData(
             rows=[],
             selected_row=None,
-            stats=dashboard_page.DashboardStats(
-                active_jobs=0,
+            application_stats=ApplicationDashboardStats(
                 total_applications=0,
                 shortlisted=0,
                 under_review=0,
             ),
+            job_stats=JobPostingDashboardStats(active_jobs=0),
             postings=[],
             job_postings=[],
         )

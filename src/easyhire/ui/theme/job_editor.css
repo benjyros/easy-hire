@@ -1,19 +1,5 @@
 /* Job editor page styles. */
 
-.eh-job-editor-page {
-  width: 100%;
-  min-height: 100vh;
-  gap: 0;
-  background: var(--eh-background);
-}
-
-.eh-job-editor-header {
-  width: 100%;
-  border-bottom: 1px solid var(--eh-border);
-  background: var(--eh-card);
-  box-shadow: var(--eh-shadow-sm);
-}
-
 .eh-job-editor-header-inner,
 .eh-job-editor-main {
   width: 100%;
@@ -100,35 +86,6 @@
 
 .eh-job-editor-card {
   gap: 0;
-}
-
-.eh-job-editor-card-header {
-  width: 100%;
-  min-height: 84px;
-  align-items: center;
-  border-bottom: 1px solid var(--eh-border);
-  padding: 24px;
-}
-
-.eh-job-editor-card-title-group {
-  gap: 4px;
-  min-width: 0;
-}
-
-.eh-job-editor-card-title {
-  color: var(--eh-foreground);
-  font-family: var(--font-plus-jakarta);
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.eh-job-editor-card-subtitle {
-  overflow-wrap: anywhere;
-  color: var(--eh-muted-foreground);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.4;
 }
 
 .eh-job-editor-card-body {
@@ -259,8 +216,3 @@
 .eh-job-editor-empty {
   align-items: flex-start;
 }
-
-.nicegui-content:has(.eh-jobs-page) {
-  padding: 0;
-}
-

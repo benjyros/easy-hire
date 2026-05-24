@@ -1,43 +1,17 @@
 /* HR dashboard and applicant detail styles. */
 
-.eh-dashboard-page {
-  width: 100%;
-  min-height: 100vh;
-  gap: 0;
-  background: var(--eh-background);
-}
-
-.eh-dashboard-container,
 .eh-dashboard-main {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-}
-
-.eh-dashboard-header {
-  width: 100%;
-  border-bottom: 1px solid var(--eh-border);
-  background: var(--eh-card);
-  box-shadow: var(--eh-shadow-sm);
-}
-
-.eh-dashboard-nav {
-  min-height: 76px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 24px;
+  gap: 24px;
+  padding: 32px 24px 48px;
 }
 
 .eh-dashboard-logout-button {
   min-height: 36px;
   padding: 8px 16px;
   border-radius: var(--eh-radius);
-}
-
-.eh-dashboard-main {
-  gap: 24px;
-  padding: 32px 24px 48px;
 }
 
 .eh-dashboard-stat-grid {
@@ -153,20 +127,6 @@
   overflow: hidden;
 }
 
-.eh-dashboard-card-header {
-  width: 100%;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--eh-border);
-  padding: 24px;
-}
-
-.eh-dashboard-title-group {
-  gap: 4px;
-  min-width: 0;
-}
-
 .eh-dashboard-table {
   width: 100%;
   overflow-x: auto;
@@ -236,18 +196,11 @@
   font-weight: 800;
 }
 
-.eh-dashboard-score.high,
 .eh-dashboard-score.positive {
   background: var(--eh-success-soft);
   color: var(--eh-success);
 }
 
-.eh-dashboard-score.medium {
-  background: var(--eh-primary-soft);
-  color: var(--eh-primary);
-}
-
-.eh-dashboard-score.low,
 .eh-dashboard-score.warning {
   background: var(--eh-accent-soft);
   color: var(--eh-accent);
@@ -269,7 +222,8 @@
   color: var(--eh-primary);
 }
 
-.eh-dashboard-status-shortlisted {
+.eh-dashboard-status-shortlisted,
+.eh-dashboard-status-hired {
   background: var(--eh-success-soft);
   color: var(--eh-success);
 }
@@ -282,11 +236,6 @@
 .eh-dashboard-status-rejected {
   background: var(--eh-destructive-soft);
   color: var(--eh-destructive);
-}
-
-.eh-dashboard-status-hired {
-  background: var(--eh-success-soft);
-  color: var(--eh-success);
 }
 
 .eh-dashboard-empty-card {
@@ -442,7 +391,7 @@
   line-height: 1.2;
 }
 
-.eh-applicant-subtitle {
+.eh-applicant-hero-subtitle {
   overflow-wrap: anywhere;
   color: var(--eh-muted-foreground);
   font-size: 14px;
@@ -468,37 +417,12 @@
   overflow: hidden;
 }
 
-.eh-applicant-card-header {
-  width: 100%;
-  min-height: 80px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--eh-border);
-  padding: 24px;
-}
-
-.eh-applicant-card-title-group {
-  gap: 4px;
-  min-width: 0;
-}
-
-.eh-applicant-card-title {
-  color: var(--eh-foreground);
-  font-family: var(--font-plus-jakarta);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.eh-applicant-card-body,
 .eh-applicant-action-body,
 .eh-applicant-centered-body {
   width: 100%;
   padding: 24px;
 }
 
-.eh-applicant-card-body,
 .eh-applicant-action-body {
   gap: 16px;
 }
@@ -594,14 +518,11 @@
 
 .eh-applicant-note-panel {
   width: 100%;
+  gap: 8px;
   border: 1px solid var(--eh-border);
   border-radius: var(--eh-radius);
   background: var(--eh-muted);
   padding: 16px;
-}
-
-.eh-applicant-note-panel {
-  gap: 8px;
 }
 
 .eh-applicant-pdf-preview {
@@ -648,8 +569,3 @@
 .eh-applicant-status-select {
   width: 100%;
 }
-
-.nicegui-content:has(.eh-job-editor-page) {
-  padding: 0;
-}
-

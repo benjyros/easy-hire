@@ -92,8 +92,3 @@
   color: var(--eh-muted-foreground);
   font-size: 13px;
 }
-
-.nicegui-content:has(.eh-dashboard-page) {
-  padding: 0;
-}
-
