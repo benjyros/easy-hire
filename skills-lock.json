@@ -6,20 +6,9 @@
       "sourceType": "github",
       "computedHash": "e6bbd64217595e7235d9b064aa1613ff331f8518e09a4cf65d8d9a0e266e2717"
     },
-    "create-readme": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
-      "computedHash": "d0ece1b2164ce1376e4ab6e98d6ac079df3a2a94f5f02224362b6a1ce2516ae9"
-    },
-    "fastapi-python": {
-      "source": "mindrally/skills",
-      "sourceType": "github",
-      "computedHash": "1d7346210a6690d2faeb089f074c0dc20a7056c2c83ac1062a11c1b73158be72"
-    },
-    "fastapi-templates": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "fa51843cda87fc738f819c937cc697691255684d27d598dbc64a3a121e480064"
+    "easyhire-brand-guidelines": {
+      "source": "local",
+      "sourceType": "local"
     },
     "find-skills": {
       "source": "vercel-labs/skills",
@@ -35,11 +24,6 @@
       "source": "openai/skills",
       "sourceType": "github",
       "computedHash": "ae0a8fde8447e83a08edd0baf5373cd52febce32494e47e17d5d695a441a1884"
-    },
-    "playwright": {
-      "source": "openai/skills",
-      "sourceType": "github",
-      "computedHash": "595a334de3bd5335f442a33d1bdefb01207c88c99fe43e3bd99b0d5435f230de"
     },
     "python-design-patterns": {
       "source": "wshobson/agents",

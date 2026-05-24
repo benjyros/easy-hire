@@ -1,12 +1,14 @@
 # Project: Smart Recruiting Platform ("EasyHire")
  
 ## 1. Vision & Overview
-A browser-based web application for HR departments. Applicants submit their details and upload a CV. An AI service automatically analyzes the CV text, compares it against job requirements, and calculates a "Match Score". HR managers use a dashboard to view and filter candidates based on this AI-generated score, drastically reducing manual screening time.
+A browser-based web application for HR departments. Candidates can browse open positions, log in, and submit applications with a resume PDF and additional form data. The uploaded PDF is stored locally, an AI service extracts text from it, compares that text against job requirements, and calculates a "Match Score". HR managers use a dashboard to manage job postings and review candidates based on this AI-generated score.
  
 ## 2. Tech Stack
 * **Frontend:** NiceGUI (Python-based UI rendered in the browser)
-* **API & Logic:** FastAPI (REST Endpoints) & Python Service Classes
-* **Database:** SQLite with SQLAlchemy (ORM)
+* **Logic:** Python Service Classes — NiceGUI pages call these directly server-side (no HTTP layer between UI and services)
+* **Database:** SQLite with SQLModel (built on SQLAlchemy and Pydantic)
+* **Authentication state:** NiceGUI `app.storage.user` with `storage_secret`
+* **Password hashing:** `pwdlib` with recommended defaults
 * **AI Integration:** OpenAI API (or local LLM prompt engineering)
 * **Hosting:** Render (Web Service using SQLite; ephemeral storage upon restart is accepted)
  
@@ -18,38 +20,38 @@ A browser-based web application for HR departments. Applicants submit their deta
 Before any implementation begins, the team defines the system boundaries to allow independent coding:
 * **UI/UX:** Define wireframes and Use Cases for the Frontend.
 * **Data Contracts:** Define how the data packages look when they are sent between the Database, the Backend, and the Frontend.
-* **Interfaces:** Define the exact function names, inputs, and outputs for the core logic and API.
+* **Interfaces:** Define the exact function names, inputs, and outputs for the service layer.
 * **Database:** Design the ER-Diagram and define the database entities.
  
 ### Phase 2: Independent Implementation (Role-Based)
 Using the defined contracts, each team member implements their layer independently using Mock Data (dummy data).
  
-#### 👤 Person A: Database & Data Layer
+#### 👤 Oltian (@okadriu): Database & Data Layer
 **Responsibility:** Data persistence, database modeling, and data integrity.
 * **Tasks:**
-  * Set up the SQLite database engine using SQLAlchemy.
-  * Write the ORM classes that map Python objects to database tables.
+  * Set up the SQLite database engine using SQLModel.
+  * Write the table/data models that map Python objects to database tables.
   * Implement CRUD operations (Create, Read, Update, Delete) so the rest of the system can interact with the database.
   * *Independence:* Test database operations locally using basic Python scripts to insert and retrieve dummy data.
  
-#### 👤 Person B: API, Business Logic & AI
-**Responsibility:** System intelligence, AI integration, and the REST API.
+#### 👤 Benjamin (@benjyros) + Oltian (@okadriu): Business Logic & AI
+**Responsibility:** System intelligence, AI integration, and the service layer. Benjamin owns general logic; Oltian owns AI/CV matching.
 * **Tasks:**
-  * Implement the REST API endpoints using FastAPI.
-  * Build the core business logic that takes the CV text, communicates with the AI, and calculates the Match Score.
-  * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the API logic (e.g., via Postman), without waiting for the real database to be finished.
+  * Implement the service layer (called directly by NiceGUI pages — no HTTP).
+  * Build the core business logic that stores uploaded resume PDFs locally, extracts text, communicates with the AI, and calculates the Match Score.
+  * *Independence:* Temporarily use a Python List (Mock DB) and random score generation to test the logic without waiting for the real database to be finished.
  
-#### 👤 Person C: Frontend & User Interface
+#### 👤 Andrea (@andrea-materazzo): Frontend & User Interface
 **Responsibility:** User Experience (UX), visual presentation, and user interaction.
 * **Tasks:**
-  * Build the browser-based UI using NiceGUI, including input forms for applicants and the data dashboard for HR managers.
+  * Build the browser-based UI using NiceGUI, including input forms for candidates and the data dashboard for HR managers.
   * Ensure the UI state and components handle user inputs correctly.
   * *Independence:* Populate the UI tables and test interactions using hardcoded Sample Data (dummy candidates) without waiting for the backend logic to be completed.
  
 ### Phase 3: Project Integration
 The team connects the independently developed layers:
-* Person C replaces UI mock data with direct calls to Person B's logic.
-* Person B replaces the Mock DB lists with direct calls to Person A's database operations.
+* Andrea replaces UI mock data with direct calls to Benjamin's service layer.
+* Benjamin replaces the Mock DB lists with direct calls to Oltian's database operations.
 * The real AI API calls are activated and tested end-to-end.
  
 ### Phase 4: Testing, QA & Deployment
@@ -60,4 +62,4 @@ The team connects the independently developed layers:
 
 ---
 
-Note: This file is not final, so you can give us feedback and help us improve it.
+> **Note on FastAPI:** NiceGUI is built on FastAPI and already runs inside a FastAPI application in this project. Because NiceGUI renders server-side and calls Python service functions directly, a separate REST API for the core UI flow would be redundant. We keep only a small FastAPI layer for application startup and lifecycle management.

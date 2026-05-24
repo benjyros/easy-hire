@@ -1,18 +1,30 @@
-from sqlalchemy import CheckConstraint, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from datetime import datetime
 
-from easyhire.db.base import Base
+from sqlmodel import Field, SQLModel
+
+from easyhire.db.models.timestamps import utc_now
 
 
-class Candidate(Base):
-    """Minimal candidate model for initial development."""
+class Candidate(SQLModel, table=True):
+    """Candidate profile linked to a user account."""
 
     __tablename__ = "candidates"
-    __table_args__ = (
-        CheckConstraint("match_score >= 0 AND match_score <= 100", name="ck_match_score_range"),
-    )
 
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    match_score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    id: int | None = Field(default=None, primary_key=True)
+    user_account_id: int = Field(
+        foreign_key="user_accounts.id",
+        ondelete="RESTRICT",
+        unique=True,
+        index=True,
+    )
+    full_name: str = Field(max_length=120, index=True)
+    phone: str | None = Field(default=None, max_length=40)
+    linkedin_url: str | None = Field(default=None, max_length=255)
+    created_at: datetime = Field(default_factory=utc_now, nullable=False)
+    updated_at: datetime = Field(default_factory=utc_now, nullable=False)
+
+    def __repr__(self) -> str:
+        return f"Candidate(id={self.id!r}, full_name={self.full_name!r})"
+
+    def __str__(self) -> str:
+        return f"Candidate #{self.id}: {self.full_name}"

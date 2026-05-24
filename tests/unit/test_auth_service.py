@@ -1,0 +1,22 @@
+import pytest
+
+from easyhire.services import AuthService
+
+
+class MissingUserRepository:
+    def __init__(self) -> None:
+        self.searched_email: str | None = None
+
+    def get_by_email(self, _session, email: str):
+        self.searched_email = email
+        return None
+
+
+def test_auth_rejects_invalid_login() -> None:
+    users = MissingUserRepository()
+    service = AuthService(user_accounts=users)
+
+    with pytest.raises(ValueError, match="Invalid email or password"):
+        service.login(object(), email="  Missing@Example.com ", password="wrong")
+
+    assert users.searched_email == "missing@example.com"

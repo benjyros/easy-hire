@@ -139,6 +139,7 @@ celerybeat.pid
 
 # Environments
 .env
+.env.local
 .envrc
 .venv
 env/
@@ -212,3 +213,9 @@ __marimo__/
 # Project runtime artifacts
 data/sqlite/*
 !data/sqlite/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+.nicegui/
+
+# Claude Code local (machine-specific) settings
+.claude/settings.local.json
