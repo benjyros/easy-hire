@@ -18,8 +18,8 @@ from easyhire.services import (
 from easyhire.ui.components import action_button, notify
 from easyhire.ui.pages.dashboard_shared import (
     APPLICATION_STATUS_LABELS as _STATUS_LABELS,
+    ApplicationSortState,
     application_resume_preview_path,
-    dashboard_path as _dashboard_path,
     match_quality_class,
     render_application_status_badge,
 )
@@ -43,8 +43,7 @@ def render_applicant_detail_page(
     row: ApplicationDashboardDetailRow,
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     with ui.column().classes("eh-applicant-detail-page"):
         action_button(
@@ -52,10 +51,8 @@ def render_applicant_detail_page(
             variant="outline",
             icon="arrow_back",
             on_click=lambda: ui.navigate.to(
-                _dashboard_path(
+                sort_state.dashboard_path(
                     job_posting_id=selected_job_id,
-                    order=match_score_order,
-                    submitted_at_order=submitted_at_order,
                     view="applicants",
                 )
             ),
@@ -83,8 +80,7 @@ def render_applicant_detail_page(
                 _render_application_actions_card(
                     row,
                     selected_job_id=selected_job_id,
-                    match_score_order=match_score_order,
-                    submitted_at_order=submitted_at_order,
+                    sort_state=sort_state,
                 )
 
 
@@ -192,8 +188,7 @@ def _render_application_actions_card(
     row: ApplicationDashboardDetailRow,
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     with ui.column().classes("eh-applicant-card"):
         _render_applicant_card_header("Workflow-Status")
@@ -207,8 +202,7 @@ def _render_application_actions_card(
                     row.status,
                     event.value,
                     selected_job_id=selected_job_id,
-                    match_score_order=match_score_order,
-                    submitted_at_order=submitted_at_order,
+                    sort_state=sort_state,
                 ),
             ).props("outlined dense").classes("eh-input eh-applicant-status-select")
 
@@ -270,8 +264,7 @@ def _handle_status_change(
     selected_status: object,
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     status = str(selected_status or "")
     if status == current_status:
@@ -281,8 +274,7 @@ def _handle_status_change(
         application_id,
         status,
         selected_job_id=selected_job_id,
-        match_score_order=match_score_order,
-        submitted_at_order=submitted_at_order,
+        sort_state=sort_state,
     )
 
 
@@ -291,8 +283,7 @@ def _update_application_status(
     status: str,
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     try:
         with get_session() as session:
@@ -317,10 +308,8 @@ def _update_application_status(
 
     notify("Bewerbungsstatus aktualisiert.", kind="positive")
     ui.navigate.to(
-        _dashboard_path(
+        sort_state.dashboard_path(
             job_posting_id=selected_job_id,
-            order=match_score_order,
-            submitted_at_order=submitted_at_order,
             application_id=application_id,
             view="applicants",
         )

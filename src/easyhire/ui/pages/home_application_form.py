@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from nicegui import events, ui
+from nicegui import events, run, ui
 
 from easyhire.db.session import get_session
 from easyhire.services import (
@@ -116,7 +116,10 @@ def render_application_form(
             return
         if submit_state.is_locked:
             submit_button.disable()
+            if submit_state.is_submitting:
+                submit_button.props(add="loading")
             return
+        submit_button.props(remove="loading")
         submit_button.enable()
 
     def fail_submit() -> None:
@@ -138,7 +141,7 @@ def render_application_form(
         clear_resume_selection()
         notify(_rejected_upload_message(), kind="negative")
 
-    def handle_submit() -> None:
+    async def handle_submit() -> None:
         assert additional_info_input is not None
 
         if submit_state.is_locked:
@@ -166,7 +169,7 @@ def render_application_form(
         submit_state.start()
         update_submit_button()
         try:
-            _submit_application(
+            await _submit_application_async(
                 posting_id=posting_id,
                 resume_upload=resume_upload,
                 additional_info=additional_info,
@@ -196,6 +199,8 @@ def render_application_form(
         if upload is not None:
             upload.disable()
         additional_info_input.disable()
+        if submit_button is not None:
+            submit_button.props(remove="loading")
         update_submit_button()
         flash(
             "Bewerbung abgeschickt.",
@@ -251,6 +256,22 @@ def _submit_application(
             resume_upload,
             candidate_id=candidate_id,
         )
+
+
+async def _submit_application_async(
+    *,
+    posting_id: int,
+    resume_upload: ResumeUpload,
+    additional_info: str | None,
+    candidate_id: int,
+) -> ApplicationRead:
+    return await run.io_bound(
+        _submit_application,
+        posting_id=posting_id,
+        resume_upload=resume_upload,
+        additional_info=additional_info,
+        candidate_id=candidate_id,
+    )
 
 
 def _application_validation_message(error: ValidationError) -> str:

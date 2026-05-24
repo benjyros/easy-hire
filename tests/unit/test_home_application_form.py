@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from easyhire.ui.pages import home_application_form
 from easyhire.ui.pages.home_application_form import (
     _application_validation_message,
     _submit_application,
+    _submit_application_async,
 )
 
 
@@ -114,6 +116,54 @@ def test_submit_application_helper_calls_application_service(
     assert fake_service.submitted["data"].additional_info_text == "Available soon."
     assert fake_service.submitted["resume_upload"] is resume_upload
     assert fake_service.submitted["candidate_id"] == 456
+
+
+def test_submit_application_async_runs_blocking_submit_as_io_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resume_upload = SimpleNamespace(
+        filename="resume.pdf",
+        content=b"%PDF-1.7\n",
+        content_type="application/pdf",
+    )
+    calls = {}
+
+    def fake_submit_application(**kwargs):
+        calls["submit_kwargs"] = kwargs
+        return SimpleNamespace(id=100)
+
+    async def fake_io_bound(callback, *args, **kwargs):
+        calls["callback"] = callback
+        calls["args"] = args
+        calls["io_kwargs"] = kwargs
+        return callback(*args, **kwargs)
+
+    monkeypatch.setattr(
+        home_application_form,
+        "_submit_application",
+        fake_submit_application,
+    )
+    monkeypatch.setattr(home_application_form.run, "io_bound", fake_io_bound)
+
+    result = asyncio.run(
+        _submit_application_async(
+            posting_id=123,
+            resume_upload=resume_upload,
+            additional_info="Available soon.",
+            candidate_id=456,
+        )
+    )
+
+    assert result.id == 100
+    assert calls["callback"] is fake_submit_application
+    assert calls["args"] == ()
+    assert calls["io_kwargs"] == {
+        "posting_id": 123,
+        "resume_upload": resume_upload,
+        "additional_info": "Available soon.",
+        "candidate_id": 456,
+    }
+    assert calls["submit_kwargs"] == calls["io_kwargs"]
 
 
 class _RecordingApplicationService:

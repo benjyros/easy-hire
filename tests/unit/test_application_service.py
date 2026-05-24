@@ -230,6 +230,30 @@ def test_dashboard_rows_sort_by_lowest_match_score_then_earliest_submission() ->
     assert [row.id for row in rows] == [1, 2, 3, 4]
 
 
+def test_dashboard_rows_sort_by_latest_submission() -> None:
+    service = ApplicationService(application_repository=_FakeApplicationRepository())
+
+    rows = service.list_dashboard_rows(
+        object(),
+        sort_by="submitted_at",
+        order="desc",
+    )
+
+    assert [row.id for row in rows] == [1, 3, 2, 4]
+
+
+def test_dashboard_rows_sort_by_earliest_submission() -> None:
+    service = ApplicationService(application_repository=_FakeApplicationRepository())
+
+    rows = service.list_dashboard_rows(
+        object(),
+        sort_by="submitted_at",
+        order="asc",
+    )
+
+    assert [row.id for row in rows] == [4, 2, 3, 1]
+
+
 def test_dashboard_detail_row_uses_shared_missing_data_labels() -> None:
     service = ApplicationService(
         application_repository=_FakeApplicationRepository(
@@ -369,7 +393,7 @@ def _dashboard_record(
     candidate_name=_MISSING,
     candidate_email=_MISSING,
     job_posting_title=_MISSING,
-        additional_info_text: str | None = None,
+    additional_info_text: str | None = None,
 ):
     return SimpleNamespace(
         id=id,

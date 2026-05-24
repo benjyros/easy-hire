@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from nicegui import ui
@@ -72,6 +73,54 @@ SUBMITTED_AT_ORDER_OPTIONS = {
 }
 
 
+@dataclass(frozen=True)
+class ApplicationSortState:
+    sort_by: str = DEFAULT_APPLICATION_SORT_BY
+    match_score_order: str = "desc"
+    submitted_at_order: str = DEFAULT_SUBMITTED_AT_ORDER
+
+    @property
+    def primary_order(self) -> str:
+        return application_primary_order(
+            self.sort_by,
+            self.match_score_order,
+            self.submitted_at_order,
+        )
+
+    def with_primary_sort(self, sort_by: str, order: object) -> "ApplicationSortState":
+        if sort_by == "submitted_at":
+            return ApplicationSortState(
+                sort_by="submitted_at",
+                match_score_order=self.match_score_order,
+                submitted_at_order=selected_sort_order(
+                    order,
+                    default=DEFAULT_SUBMITTED_AT_ORDER,
+                ),
+            )
+
+        return ApplicationSortState(
+            sort_by=DEFAULT_APPLICATION_SORT_BY,
+            match_score_order=selected_sort_order(order, default="desc"),
+            submitted_at_order=self.submitted_at_order,
+        )
+
+    def dashboard_path(
+        self,
+        *,
+        job_posting_id: int | None = None,
+        application_id: int | None = None,
+        view: str = "applicants",
+    ) -> str:
+        return dashboard_path(
+            job_posting_id=job_posting_id,
+            sort_by=self.sort_by,
+            order=self.primary_order,
+            submitted_at_order=self.submitted_at_order,
+            application_id=application_id,
+            view=view,
+        )
+
+
 def format_salary_for_posting(posting: JobPostingRead) -> str | None:
     return format_salary(posting.salary_min, posting.salary_max, posting.currency)
 
@@ -83,11 +132,115 @@ def selected_sort_order(value: object, *, default: str) -> str:
     return default
 
 
+def application_sort_state(
+    *,
+    sort_by: object,
+    order: object,
+    submitted_at_order: object,
+) -> ApplicationSortState:
+    current_sort_by = str(sort_by or "")
+    if current_sort_by not in VALID_APPLICATION_SORT_FIELDS:
+        current_sort_by = DEFAULT_APPLICATION_SORT_BY
+
+    submitted_order = selected_sort_order(
+        submitted_at_order,
+        default=DEFAULT_SUBMITTED_AT_ORDER,
+    )
+    if current_sort_by == "submitted_at":
+        return ApplicationSortState(
+            sort_by=current_sort_by,
+            match_score_order="desc",
+            submitted_at_order=selected_sort_order(
+                order,
+                default=DEFAULT_SUBMITTED_AT_ORDER,
+            ),
+        )
+
+    return ApplicationSortState(
+        sort_by=current_sort_by,
+        match_score_order=selected_sort_order(order, default="desc"),
+        submitted_at_order=submitted_order,
+    )
+
+
+def application_primary_order(
+    sort_by: str,
+    match_score_order: str,
+    submitted_at_order: str,
+) -> str:
+    if sort_by == "submitted_at":
+        return submitted_at_order
+    return match_score_order
+
+
 def selected_job_status_value(value: object) -> str | None:
     status = str(value or "")
     if status in JOB_STATUS_LABELS:
         return status
     return None
+
+
+@dataclass(frozen=True)
+class DashboardRequestState:
+    selected_job_id: int | None
+    selected_application_id: int | None
+    current_view: str
+    selected_job_status: str | None
+    sort_state: ApplicationSortState
+
+    @classmethod
+    def from_query(
+        cls,
+        *,
+        job_posting_id: object,
+        sort_by: object,
+        order: object,
+        submitted_at_order: object,
+        application_id: object,
+        view: object,
+        job_status: object,
+    ) -> "DashboardRequestState":
+        selected_application_id = valid_positive_int(application_id)
+        current_view = str(view or "")
+        if current_view not in VALID_DASHBOARD_VIEWS:
+            current_view = DEFAULT_DASHBOARD_VIEW
+        if selected_application_id is not None:
+            current_view = "applicants"
+
+        return cls(
+            selected_job_id=valid_positive_int(job_posting_id),
+            selected_application_id=selected_application_id,
+            current_view=current_view,
+            selected_job_status=selected_job_status_value(job_status),
+            sort_state=application_sort_state(
+                sort_by=sort_by,
+                order=order,
+                submitted_at_order=submitted_at_order,
+            ),
+        )
+
+    @property
+    def applicant_job_id(self) -> int | None:
+        if self.current_view == "applicants":
+            return self.selected_job_id
+        return None
+
+    @property
+    def job_status_filter(self) -> str | None:
+        if self.current_view == "jobs":
+            return self.selected_job_status
+        return None
+
+    def dashboard_path(self) -> str:
+        return dashboard_path(
+            job_posting_id=self.selected_job_id,
+            sort_by=self.sort_state.sort_by,
+            order=self.sort_state.primary_order,
+            submitted_at_order=self.sort_state.submitted_at_order,
+            application_id=self.selected_application_id,
+            view=self.current_view,
+            job_status=self.job_status_filter,
+        )
 
 
 def match_quality_class(score: int | None) -> str:

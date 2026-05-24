@@ -5,6 +5,7 @@ from nicegui import ui
 from easyhire.db.models.job_posting import JOB_STATUS_PUBLISHED
 from easyhire.services import JobPostingRead
 from easyhire.ui.components import action_button, notify
+from easyhire.ui.components.surfaces import empty_state
 from easyhire.ui.pages.dashboard_shared import (
     EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
     JOB_STATUS_LABELS as _JOB_STATUS_LABELS,
@@ -43,11 +44,11 @@ def render_job_openings(
             ).classes("eh-dashboard-create-button")
 
         if not has_any_postings:
-            with ui.column().classes("eh-dashboard-empty-card"):
-                ui.label("Noch keine Stellenanzeigen.").classes("eh-h3")
-                ui.label("Erstellte Stellenanzeigen erscheinen hier.").classes(
-                    "eh-body eh-text-muted"
-                )
+            empty_state(
+                "Noch keine Stellenanzeigen.",
+                "Erstellte Stellenanzeigen erscheinen hier.",
+                classes="eh-dashboard-empty-card",
+            )
             return
 
         if not postings:
@@ -55,13 +56,11 @@ def render_job_openings(
                 selected_job_status or "",
                 "diesem Status",
             )
-            with ui.column().classes("eh-dashboard-empty-card"):
-                ui.label(f"Keine Stellenanzeigen mit Status {status_label}.").classes(
-                    "eh-h3"
-                )
-                ui.label(
-                    "Passe den Statusfilter an, um weitere Stellenanzeigen zu sehen."
-                ).classes("eh-body eh-text-muted")
+            empty_state(
+                f"Keine Stellenanzeigen mit Status {status_label}.",
+                "Passe den Statusfilter an, um weitere Stellenanzeigen zu sehen.",
+                classes="eh-dashboard-empty-card",
+            )
             return
 
         with ui.column().classes("eh-dashboard-job-list"):

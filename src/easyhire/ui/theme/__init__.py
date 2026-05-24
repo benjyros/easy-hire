@@ -102,10 +102,25 @@ _QUASAR_COLOR_TOKENS = {
     "ring": "var(--eh-ring)",
 }
 
+_STYLE_MODULES = (
+    "base.css",
+    "components.css",
+    "auth.css",
+    "dashboard.css",
+    "job_editor.css",
+    "jobs.css",
+    "responsive.css",
+    "styles.css",
+)
+
 
 @lru_cache(maxsize=1)
 def _load_styles() -> str:
-    return Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
+    theme_dir = Path(__file__).parent
+    return "\n".join(
+        (theme_dir / filename).read_text(encoding="utf-8")
+        for filename in _STYLE_MODULES
+    )
 
 
 @lru_cache(maxsize=1)

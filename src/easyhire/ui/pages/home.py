@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from nicegui import ui
@@ -11,12 +12,14 @@ from easyhire.services import (
     JobPostingRead,
     JobPostingService,
 )
-from easyhire.ui.components import action_button, easyhire_brand, notify
+from easyhire.ui.components import action_button, notify
+from easyhire.ui.components.navigation import (
+    render_public_auth_actions,
+    render_public_header,
+)
+from easyhire.ui.components.surfaces import empty_state
 from easyhire.ui.pages.auth import (
     auth_login_path,
-    auth_register_path,
-    auth_role_label,
-    logout_current_user,
 )
 from easyhire.ui.pages.dashboard_shared import (
     EMPLOYMENT_TYPE_LABELS as _EMPLOYMENT_TYPE_LABELS,
@@ -34,6 +37,26 @@ _is_home_page_registered = False
 
 _ALL_DEPARTMENTS_LABEL = "Alle Bereiche"
 _ALL_LOCATIONS_LABEL = "Alle Standorte"
+
+
+@dataclass
+class _JobListState:
+    query: str = ""
+    department: str = ""
+    location: str = ""
+    is_application_visible: bool = False
+
+    def filtered(self, postings: tuple[JobPostingRead, ...]) -> tuple[JobPostingRead, ...]:
+        return tuple(posting for posting in postings if _matches_filters(posting, self))
+
+    def set_filter(self, name: str, value: str | None) -> None:
+        normalized_value = (value or "").strip().lower()
+        if name == "query":
+            self.query = normalized_value
+        elif name == "department":
+            self.department = normalized_value
+        elif name == "location":
+            self.location = normalized_value
 
 
 def _load_published_job_postings() -> tuple[JobPostingRead, ...] | None:
@@ -95,20 +118,13 @@ def register_home_page() -> None:
         has_job_id_parameter = job_id is not None
         department_options = _build_department_options(postings)
         location_options = _build_location_options(postings)
-        filter_state = {
-            "query": "",
-            "department": "",
-            "location": "",
-        }
-        apply_state = {"visible": False}
+        state = _JobListState()
         summary_panel = None
         job_list_panel = None
         detail_panel = None
 
         def get_filtered_postings() -> tuple[JobPostingRead, ...]:
-            return tuple(
-                posting for posting in postings if _matches_filters(posting, filter_state)
-            )
+            return state.filtered(postings)
 
         def render_job_list() -> None:
             assert summary_panel is not None
@@ -145,13 +161,13 @@ def register_home_page() -> None:
             with detail_panel:
                 _render_job_detail_page(
                     posting,
-                    is_application_visible=apply_state["visible"],
+                    is_application_visible=state.is_application_visible,
                     show_application_section=_show_application_section_for_current_user(),
                     on_apply=lambda p=posting: toggle_application_form(p),
                 )
 
         def update_filter(name: str, value: str | None) -> None:
-            filter_state[name] = (value or "").strip().lower()
+            state.set_filter(name, value)
             render_job_list()
 
         def toggle_posting_details(posting: JobPostingRead) -> None:
@@ -161,8 +177,8 @@ def register_home_page() -> None:
             if not _show_application_section_for_current_user():
                 return
 
-            if apply_state["visible"]:
-                apply_state["visible"] = False
+            if state.is_application_visible:
+                state.is_application_visible = False
                 render_job_detail(posting)
                 return
 
@@ -170,7 +186,7 @@ def register_home_page() -> None:
             if candidate_id is None:
                 return
 
-            apply_state["visible"] = True
+            state.is_application_visible = True
             render_job_detail(posting)
 
         with ui.column().classes("eh-jobs-page"):
@@ -197,7 +213,7 @@ def register_home_page() -> None:
                     and _show_application_section_for_current_user()
                     and _current_candidate_id_from_session() is not None
                 ):
-                    apply_state["visible"] = True
+                    state.is_application_visible = True
 
                 _render_job_detail_header(initial_posting)
                 with ui.column().classes("eh-job-detail-main"):
@@ -230,32 +246,7 @@ def register_home_page() -> None:
 
 
 def _render_header() -> None:
-    with ui.element("header").classes("eh-jobs-header"):
-        with ui.row().classes("eh-jobs-container eh-jobs-nav"):
-            easyhire_brand()
-
-            with ui.row().classes("eh-jobs-header-actions"):
-                if is_authenticated():
-                    ui.label(auth_role_label(get_role())).classes("eh-jobs-auth-badge")
-                    action_button(
-                        "Logout",
-                        variant="outline",
-                        icon="logout",
-                        on_click=logout_current_user,
-                    ).classes("eh-jobs-login-button")
-                    return
-
-                action_button(
-                    "Login",
-                    icon="login",
-                    on_click=lambda: ui.navigate.to(auth_login_path("/")),
-                ).classes("eh-jobs-login-button")
-                action_button(
-                    "Registrieren",
-                    variant="outline",
-                    icon="person_add",
-                    on_click=lambda: ui.navigate.to(auth_register_path("/")),
-                ).classes("eh-jobs-login-button")
+    render_public_header(redirect_to="/")
 
 
 def _render_job_detail_header(posting: JobPostingRead) -> None:
@@ -269,25 +260,10 @@ def _render_job_detail_header(posting: JobPostingRead) -> None:
                     on_click=lambda: ui.navigate.to("/"),
                 ).classes("eh-job-detail-back-button")
 
-                with ui.row().classes("eh-job-detail-header-actions"):
-                    if is_authenticated():
-                        ui.label(auth_role_label(get_role())).classes(
-                            "eh-jobs-auth-badge"
-                        )
-                        action_button(
-                            "Logout",
-                            variant="outline",
-                            icon="logout",
-                            on_click=logout_current_user,
-                        ).classes("eh-jobs-login-button")
-                    else:
-                        action_button(
-                            "Login",
-                            icon="login",
-                            on_click=lambda: ui.navigate.to(
-                                auth_login_path(_jobs_path(posting))
-                            ),
-                        ).classes("eh-jobs-login-button")
+                render_public_auth_actions(
+                    redirect_to=_jobs_path(posting),
+                    classes="eh-job-detail-header-actions",
+                )
 
             with ui.column().classes("eh-job-detail-title-block"):
                 ui.label(posting.title).classes("eh-job-detail-name")
@@ -343,9 +319,7 @@ def _render_empty_state(
     title: str = "Aktuell keine offenen Stellen.",
     body: str = "Veröffentlichte Stellen erscheinen hier.",
 ) -> None:
-    with ui.column().classes("eh-jobs-empty-card"):
-        ui.label(title).classes("eh-h3")
-        ui.label(body).classes("eh-body eh-text-muted")
+    empty_state(title, body, classes="eh-jobs-empty-card")
 
 
 def _render_job_card(
@@ -597,17 +571,13 @@ def _find_posting(
 
 def _matches_filters(
     posting: JobPostingRead,
-    filter_state: dict[str, str],
+    state: _JobListState,
 ) -> bool:
-    query = filter_state["query"]
-    department = filter_state["department"]
-    location = filter_state["location"]
-
-    if query and query not in _searchable_job_text(posting):
+    if state.query and state.query not in _searchable_job_text(posting):
         return False
-    if department and posting.department.strip().lower() != department:
+    if state.department and posting.department.strip().lower() != state.department:
         return False
-    if location and posting.location.strip().lower() != location:
+    if state.location and posting.location.strip().lower() != state.location:
         return False
     return True
 

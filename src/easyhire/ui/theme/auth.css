@@ -1,0 +1,99 @@
+/* Authentication page styles. */
+
+.eh-auth-page {
+  width: 100%;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  background: var(--eh-background);
+  padding: 24px;
+}
+
+.eh-auth-card {
+  width: min(100%, 448px);
+  overflow: hidden;
+  gap: 0;
+  box-shadow: var(--eh-shadow-lg);
+}
+
+.eh-auth-brand-panel {
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--eh-border);
+  padding: 32px 32px 28px;
+  text-align: center;
+}
+
+.eh-auth-form {
+  width: 100%;
+  gap: 20px;
+  padding: 32px;
+}
+
+.eh-auth-field {
+  width: 100%;
+  gap: 8px;
+}
+
+.eh-auth-field-label {
+  color: var(--eh-foreground);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.eh-auth-input {
+  width: 100%;
+}
+
+.eh-auth-role-toggle {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.eh-auth-role-toggle .q-btn {
+  min-height: 44px;
+  flex: 1 1 0;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius) !important;
+  background: var(--eh-card);
+  color: var(--eh-foreground);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.eh-auth-role-toggle .q-btn--active,
+.eh-auth-role-toggle .q-btn[aria-pressed="true"] {
+  border-color: var(--eh-primary);
+  background: var(--eh-primary) !important;
+  color: var(--eh-primary-foreground) !important;
+}
+
+.eh-auth-submit-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.eh-auth-secondary-button {
+  width: 100%;
+  min-height: 36px;
+}
+
+.eh-auth-back-link {
+  width: 100%;
+  min-height: 32px;
+  margin-top: -8px;
+  color: var(--eh-muted-foreground);
+  font-size: 13px;
+}
+
+.nicegui-content:has(.eh-dashboard-page) {
+  padding: 0;
+}
+

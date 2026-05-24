@@ -4,14 +4,13 @@ from easyhire.services import (
     ApplicationDashboardRow,
     JobPostingRead,
 )
+from easyhire.ui.components.surfaces import empty_state
 from easyhire.ui.pages.dashboard_shared import (
-    DEFAULT_SUBMITTED_AT_ORDER as _DEFAULT_SUBMITTED_AT_ORDER,
+    ApplicationSortState,
     MATCH_SCORE_ORDER_OPTIONS as _MATCH_SCORE_ORDER_OPTIONS,
     SUBMITTED_AT_ORDER_OPTIONS as _SUBMITTED_AT_ORDER_OPTIONS,
-    dashboard_path as _dashboard_path,
     match_quality_class,
     render_application_status_badge,
-    selected_sort_order,
     valid_positive_int as _valid_positive_int,
 )
 from easyhire.utils.formatting import format_date
@@ -23,8 +22,7 @@ def render_controls(
     *,
     postings: list[JobPostingRead],
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     with ui.row().classes("eh-dashboard-controls"):
         job_options = _build_job_options(postings)
@@ -37,10 +35,8 @@ def render_controls(
                 else _ALL_JOBS_VALUE
             ),
             on_change=lambda event: ui.navigate.to(
-                _dashboard_path(
+                sort_state.dashboard_path(
                     job_posting_id=_selected_job_id(event.value),
-                    order=match_score_order,
-                    submitted_at_order=submitted_at_order,
                     view="applicants",
                 )
             ),
@@ -49,27 +45,25 @@ def render_controls(
         ui.select(
             _MATCH_SCORE_ORDER_OPTIONS,
             label="Match-Score",
-            value=match_score_order,
+            value=sort_state.match_score_order,
             on_change=lambda event: _navigate_to_application_sort(
                 selected_job_id=selected_job_id,
-                match_score_order=selected_sort_order(
+                sort_state=sort_state.with_primary_sort(
+                    "match_score",
                     event.value,
-                    default="desc",
                 ),
-                submitted_at_order=submitted_at_order,
             ),
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
 
         ui.select(
             _SUBMITTED_AT_ORDER_OPTIONS,
             label="Eingereicht am",
-            value=submitted_at_order,
+            value=sort_state.submitted_at_order,
             on_change=lambda event: _navigate_to_application_sort(
                 selected_job_id=selected_job_id,
-                match_score_order=match_score_order,
-                submitted_at_order=selected_sort_order(
+                sort_state=sort_state.with_primary_sort(
+                    "submitted_at",
                     event.value,
-                    default=_DEFAULT_SUBMITTED_AT_ORDER,
                 ),
             ),
         ).props("outlined dense").classes("eh-input eh-dashboard-filter")
@@ -79,8 +73,7 @@ def render_applications_table(
     rows: list[ApplicationDashboardRow],
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
     selected_application_id: int | None,
 ) -> None:
     with ui.column().classes("eh-dashboard-card"):
@@ -89,20 +82,21 @@ def render_applications_table(
                 ui.label("Bewerbungen").classes("eh-h2")
                 ui.label(
                     _application_sort_subtitle(
-                        match_score_order,
-                        submitted_at_order,
+                        sort_state.sort_by,
+                        sort_state.match_score_order,
+                        sort_state.submitted_at_order,
                     )
                 ).classes(
                     "eh-body eh-text-muted"
-                )
+        )
 
         if not rows:
-            with ui.column().classes("eh-dashboard-empty-card"):
-                ui.label("Noch keine Bewerbungen.").classes("eh-h3")
-                ui.label(
-                    "Eingereichte Bewerbungen erscheinen hier, sobald "
-                    "Kandidatinnen und Kandidaten sich bewerben."
-                ).classes("eh-body eh-text-muted")
+            empty_state(
+                "Noch keine Bewerbungen.",
+                "Eingereichte Bewerbungen erscheinen hier, sobald "
+                "Kandidatinnen und Kandidaten sich bewerben.",
+                classes="eh-dashboard-empty-card",
+            )
             return
 
         with ui.element("div").classes("eh-dashboard-table"):
@@ -124,10 +118,8 @@ def render_applications_table(
                 row_element.on(
                     "click",
                     lambda _, row_id=row.id: ui.navigate.to(
-                        _dashboard_path(
+                        sort_state.dashboard_path(
                             job_posting_id=selected_job_id,
-                            order=match_score_order,
-                            submitted_at_order=submitted_at_order,
                             application_id=row_id,
                             view="applicants",
                         )
@@ -157,34 +149,36 @@ def _render_score_badge(score: int | None) -> None:
 def _navigate_to_application_sort(
     *,
     selected_job_id: int | None,
-    match_score_order: str,
-    submitted_at_order: str,
+    sort_state: ApplicationSortState,
 ) -> None:
     ui.navigate.to(
-        _dashboard_path(
+        sort_state.dashboard_path(
             job_posting_id=selected_job_id,
-            order=match_score_order,
-            submitted_at_order=submitted_at_order,
             view="applicants",
         )
     )
 
 
 def _application_sort_subtitle(
+    sort_by: str,
     match_score_order: str,
     submitted_at_order: str,
 ) -> str:
+    submitted_text = (
+        "Älteste Bewerbung zuerst"
+        if submitted_at_order == "asc"
+        else "Neueste Bewerbung zuerst"
+    )
+    if sort_by == "submitted_at":
+        return f"{submitted_text}."
+
     score_text = (
         "Höchster Score zuerst"
         if match_score_order == "desc"
         else "Niedrigster Score zuerst"
     )
-    submitted_text = (
-        "älteste Bewerbung zuerst"
-        if submitted_at_order == "asc"
-        else "neueste Bewerbung zuerst"
-    )
-    return f"{score_text}, bei Gleichstand {submitted_text}."
+    tie_breaker_text = f"{submitted_text[0].lower()}{submitted_text[1:]}"
+    return f"{score_text}, bei Gleichstand {tie_breaker_text}."
 
 
 def _build_job_options(postings: list[JobPostingRead]) -> dict[str, str]:

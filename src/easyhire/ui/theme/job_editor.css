@@ -1,0 +1,266 @@
+/* Job editor page styles. */
+
+.eh-job-editor-page {
+  width: 100%;
+  min-height: 100vh;
+  gap: 0;
+  background: var(--eh-background);
+}
+
+.eh-job-editor-header {
+  width: 100%;
+  border-bottom: 1px solid var(--eh-border);
+  background: var(--eh-card);
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-job-editor-header-inner,
+.eh-job-editor-main {
+  width: 100%;
+  max-width: 848px;
+  margin: 0 auto;
+}
+
+.eh-job-editor-header-inner {
+  gap: 20px;
+  padding: 24px 0 28px;
+}
+
+.eh-job-editor-back-button {
+  width: fit-content;
+  min-height: 36px;
+  padding: 8px 16px;
+}
+
+.eh-job-editor-title-row {
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+}
+
+.eh-job-editor-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--eh-radius);
+  background: var(--eh-primary);
+  color: var(--eh-primary-foreground);
+}
+
+.eh-job-editor-icon .q-icon {
+  color: var(--eh-primary-foreground);
+  font-size: 22px;
+}
+
+.eh-job-editor-title-copy {
+  gap: 2px;
+  min-width: 0;
+}
+
+.eh-job-editor-title-line {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eh-job-editor-title {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.18;
+}
+
+.eh-job-editor-subtitle {
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eh-job-editor-main {
+  gap: 24px;
+  padding: 32px 0 48px;
+}
+
+.eh-job-editor-card,
+.eh-job-editor-actions-card {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  color: var(--eh-card-foreground);
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-job-editor-card {
+  gap: 0;
+}
+
+.eh-job-editor-card-header {
+  width: 100%;
+  min-height: 84px;
+  align-items: center;
+  border-bottom: 1px solid var(--eh-border);
+  padding: 24px;
+}
+
+.eh-job-editor-card-title-group {
+  gap: 4px;
+  min-width: 0;
+}
+
+.eh-job-editor-card-title {
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.eh-job-editor-card-subtitle {
+  overflow-wrap: anywhere;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eh-job-editor-card-body {
+  width: 100%;
+  gap: 20px;
+  padding: 32px 24px 24px;
+}
+
+.eh-job-editor-grid {
+  display: grid;
+  width: 100%;
+  gap: 16px 20px;
+}
+
+.eh-job-editor-grid.one {
+  grid-template-columns: 1fr;
+}
+
+.eh-job-editor-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.eh-job-editor-grid.three {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(104px, 0.45fr);
+}
+
+.eh-job-editor-field {
+  width: 100%;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eh-job-editor-field-label {
+  color: var(--eh-foreground);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.eh-job-editor-input,
+.eh-job-editor-textarea {
+  width: 100%;
+}
+
+.eh-job-editor-input .q-field__control {
+  min-height: 48px;
+}
+
+.eh-job-editor-input .q-field__native,
+.eh-job-editor-input .q-field__input {
+  min-height: 48px;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 48px;
+}
+
+.eh-job-editor-input input,
+.eh-job-editor-textarea textarea {
+  color: var(--eh-foreground);
+  font-family: var(--font-inter);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.eh-job-editor-input input {
+  height: 48px;
+  line-height: 48px;
+}
+
+.eh-job-editor-textarea .q-field__control {
+  min-height: 128px;
+  align-items: flex-start;
+}
+
+.eh-job-editor-textarea textarea {
+  min-height: 112px;
+  padding-top: 14px;
+  line-height: 1.625;
+}
+
+.eh-job-editor-help-text {
+  margin-top: -8px;
+  color: var(--eh-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.eh-job-editor-actions-card {
+  gap: 16px;
+  border-color: var(--eh-primary-border-soft);
+  padding: 24px;
+}
+
+.eh-job-editor-actions {
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+}
+
+.eh-job-editor-cancel-button,
+.eh-job-editor-save-button {
+  min-height: 44px;
+  flex: 1 1 0;
+}
+
+.eh-job-editor-validation-message {
+  width: 100%;
+  border: 1px solid var(--eh-destructive);
+  border-radius: var(--eh-radius);
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.eh-job-editor-required-note {
+  color: var(--eh-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.eh-job-editor-empty {
+  align-items: flex-start;
+}
+
+.nicegui-content:has(.eh-jobs-page) {
+  padding: 0;
+}
+

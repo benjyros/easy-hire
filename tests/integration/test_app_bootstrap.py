@@ -22,6 +22,7 @@ from easyhire.services import (
     ApplicationDashboardRow,
     JobPostingRead,
 )
+from easyhire.ui.components import navigation as navigation_component
 from easyhire.ui.pages import dashboard as dashboard_page
 from easyhire.ui.pages import home as home_page
 
@@ -55,6 +56,16 @@ def test_public_jobs_page_renders_application_controls(monkeypatch) -> None:
             monkeypatch.setattr(home_page, "is_authenticated", lambda: True)
             monkeypatch.setattr(home_page, "get_role", lambda: ROLE_CANDIDATE)
             monkeypatch.setattr(home_page, "get_candidate_id", lambda: 42)
+            monkeypatch.setattr(
+                navigation_component,
+                "is_authenticated",
+                lambda: True,
+            )
+            monkeypatch.setattr(
+                navigation_component,
+                "get_role",
+                lambda: ROLE_CANDIDATE,
+            )
 
             home_page.register_home_page()
 
@@ -83,6 +94,11 @@ def test_public_jobs_page_handles_empty_database(monkeypatch) -> None:
             monkeypatch.setattr(home_page, "_is_home_page_registered", False)
             monkeypatch.setattr(home_page, "_load_published_job_postings", lambda: ())
             monkeypatch.setattr(home_page, "is_authenticated", lambda: False)
+            monkeypatch.setattr(
+                navigation_component,
+                "is_authenticated",
+                lambda: False,
+            )
 
             home_page.register_home_page()
 
@@ -122,8 +138,7 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
     def load_dashboard_data(
         *,
         job_posting_id: int | None,
-        match_score_order: str,
-        submitted_at_order: str,
+        sort_state: dashboard_page.ApplicationSortState,
         application_id: int | None,
         selected_job_status: str | None,
     ) -> dashboard_page.DashboardData:
@@ -191,12 +206,89 @@ def test_hr_dashboard_renders_rows_filter_and_status_control(monkeypatch) -> Non
     asyncio.run(scenario())
 
 
+def test_hr_dashboard_uses_submitted_at_as_primary_sort(monkeypatch) -> None:
+    postings = [_job_posting(1, "Python Developer", "Engineering", "Zurich")]
+    rows = [
+        _dashboard_row(
+            1,
+            candidate_name="Older High Score",
+            job_posting_id=1,
+            job_posting_title="Python Developer",
+            match_score=95,
+            status=APPLICATION_STATUS_SUBMITTED,
+            submitted_at=datetime(2026, 5, 20, tzinfo=timezone.utc),
+        ),
+        _dashboard_row(
+            2,
+            candidate_name="Newer Lower Score",
+            job_posting_id=1,
+            job_posting_title="Python Developer",
+            match_score=60,
+            status=APPLICATION_STATUS_SUBMITTED,
+            submitted_at=datetime(2026, 5, 24, tzinfo=timezone.utc),
+        ),
+    ]
+    captured_sort = {}
+
+    def load_dashboard_data(
+        *,
+        job_posting_id: int | None,
+        sort_state: dashboard_page.ApplicationSortState,
+        application_id: int | None,
+        selected_job_status: str | None,
+    ) -> dashboard_page.DashboardData:
+        captured_sort.update(
+            {
+                "sort_by": sort_state.sort_by,
+                "match_score_order": sort_state.match_score_order,
+                "submitted_at_order": sort_state.submitted_at_order,
+            }
+        )
+        return dashboard_page.DashboardData(
+            rows=rows,
+            selected_row=None,
+            stats=dashboard_page.DashboardStats(
+                active_jobs=1,
+                total_applications=2,
+                shortlisted=0,
+                under_review=0,
+            ),
+            postings=postings,
+            job_postings=postings,
+        )
+
+    async def scenario() -> None:
+        async with user_simulation() as user:
+            monkeypatch.setattr(dashboard_page, "_is_dashboard_page_registered", False)
+            monkeypatch.setattr(dashboard_page, "is_authenticated", lambda: True)
+            monkeypatch.setattr(dashboard_page, "get_role", lambda: ROLE_HR_MANAGER)
+            monkeypatch.setattr(
+                dashboard_page,
+                "_load_dashboard_data",
+                load_dashboard_data,
+            )
+
+            dashboard_page.register_dashboard_page()
+
+            await user.open(
+                "/dashboard?view=applicants&sort_by=submitted_at&order=desc"
+            )
+            await user.should_see("Neueste Bewerbung zuerst.")
+
+    asyncio.run(scenario())
+
+    assert captured_sort == {
+        "sort_by": "submitted_at",
+        "match_score_order": "desc",
+        "submitted_at_order": "desc",
+    }
+
+
 def test_hr_dashboard_handles_empty_database(monkeypatch) -> None:
     def load_dashboard_data(
         *,
         job_posting_id: int | None,
-        match_score_order: str,
-        submitted_at_order: str,
+        sort_state: dashboard_page.ApplicationSortState,
         application_id: int | None,
         selected_job_status: str | None,
     ) -> dashboard_page.DashboardData:
@@ -271,6 +363,7 @@ def _dashboard_row(
     job_posting_title: str,
     match_score: int,
     status: str,
+    submitted_at: datetime = _NOW,
 ) -> ApplicationDashboardRow:
     email_name = candidate_name.lower().split()[0]
     return ApplicationDashboardRow(
@@ -283,9 +376,9 @@ def _dashboard_row(
         job_posting_id=job_posting_id,
         job_posting_title=job_posting_title,
         resume_original_filename=f"{email_name}-resume.pdf",
-        resume_uploaded_at=_NOW,
+        resume_uploaded_at=submitted_at,
         match_score=match_score,
         status=status,
-        submitted_at=_NOW,
-        updated_at=_NOW,
+        submitted_at=submitted_at,
+        updated_at=submitted_at,
     )
