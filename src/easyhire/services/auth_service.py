@@ -9,6 +9,7 @@ from easyhire.db.models.user_account import (
     ROLE_CANDIDATE,
     ROLE_HR_MANAGER,
     USER_ROLES,
+    normalize_user_account_email,
 )
 from easyhire.db.repositories import CandidateRepository, UserAccountRepository
 from easyhire.utils.parsing import normalize_text
@@ -131,10 +132,7 @@ class AuthService:
 
     @staticmethod
     def _normalize_email(email: str) -> str:
-        normalized_email = normalize_text(email).lower()
-        if not normalized_email:
-            raise ValueError("email must not be empty")
-        return normalized_email
+        return normalize_user_account_email(email)
 
     @staticmethod
     def _validate_password(password: str) -> None:

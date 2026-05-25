@@ -30,6 +30,8 @@ _AUTH_ERROR_MESSAGES = {
     "email must not be empty": "E-Mail darf nicht leer sein.",
     "password must not be empty": "Passwort darf nicht leer sein.",
     "role must be 'candidate' or 'hr_manager'": "Bitte wähle eine gültige Rolle.",
+    "email must be a valid email address": "Bitte gib eine gültige E-Mail-Adresse ein.",
+    "email must be at most 255 characters": "E-Mail-Adresse ist zu lang.",
     "full_name is required for candidate registration": (
         "Vollständiger Name ist für Bewerber erforderlich."
     ),
@@ -65,196 +67,163 @@ def register_auth_pages() -> None:
 
     @ui.page("/login")
     def login_page(redirect_to: str = "/") -> None | RedirectResponse:
-        redirect_path = _safe_redirect_path(redirect_to)
-        if is_authenticated():
-            return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
-
-        apply_theme()
-
-        email_input = None
-        password_input = None
-
-        def handle_login() -> None:
-            assert email_input is not None
-            assert password_input is not None
-
-            if not _validate_auth_inputs(email_input):
-                return
-
-            try:
-                with get_session() as session:
-                    authenticated_user = _auth_service.login(
-                        session,
-                        email=email_input.value or "",
-                        password=password_input.value or "",
-                    )
-            except ValueError as error:
-                _show_auth_error(error)
-                return
-
-            notify("Login erfolgreich.", kind="positive")
-            _navigate_after_auth(
-                _post_login_redirect(redirect_path, authenticated_user.role)
-            )
-
-        with ui.column().classes("eh-auth-page"):
-            with ui.column().classes("eh-auth-card"):
-                _render_auth_brand()
-
-                with ui.column().classes("eh-auth-form"):
-                    email_input = _auth_text_input(
-                        "E-Mail",
-                        "email@beispiel.ch",
-                        input_type="email",
-                        validation=_email_validation_message,
-                    )
-                    password_input = _auth_text_input(
-                        "Passwort",
-                        "********",
-                        password=True,
-                    )
-                    password_input.on("keydown.enter", handle_login)
-
-                    action_button(
-                        "Einloggen",
-                        on_click=handle_login,
-                    ).classes("eh-auth-submit-button")
-                    action_button(
-                        "Noch kein Konto? Registrieren",
-                        variant="ghost",
-                        on_click=lambda: ui.navigate.to(
-                            _auth_path("/register", redirect_path)
-                        ),
-                    ).classes("eh-auth-secondary-button")
-                    _render_auth_back_link()
+        return _render_login_page(redirect_to)
 
     @ui.page("/register")
     def register_page(redirect_to: str = "/") -> None | RedirectResponse:
-        redirect_path = _safe_redirect_path(redirect_to)
-        if is_authenticated():
-            return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
+        return _render_register_page(redirect_to)
 
-        apply_theme()
 
-        email_input = None
-        password_input = None
-        role_toggle = None
-        full_name_field = None
-        full_name_input = None
-        phone_field = None
-        phone_input = None
-        linkedin_field = None
-        linkedin_input = None
+def _render_login_page(redirect_to: str) -> None | RedirectResponse:
+    redirect_path = _safe_redirect_path(redirect_to)
+    if is_authenticated():
+        return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
 
-        def sync_candidate_fields() -> None:
-            assert role_toggle is not None
-            assert full_name_field is not None
-            assert full_name_input is not None
-            assert phone_field is not None
-            assert phone_input is not None
-            assert linkedin_field is not None
-            assert linkedin_input is not None
-            is_candidate = role_toggle.value == ROLE_CANDIDATE
-            full_name_field.visible = is_candidate
-            phone_field.visible = is_candidate
-            linkedin_field.visible = is_candidate
+    apply_theme()
 
-        def handle_registration() -> None:
-            assert email_input is not None
-            assert password_input is not None
-            assert role_toggle is not None
-            assert full_name_input is not None
-            assert phone_input is not None
-            assert linkedin_input is not None
+    with ui.column().classes("eh-auth-page"):
+        with ui.column().classes("eh-auth-card"):
+            _render_auth_brand()
+            with ui.column().classes("eh-auth-form"):
+                _, email_input = _auth_text_field(
+                    "E-Mail",
+                    "email@beispiel.ch",
+                    input_type="email",
+                    validation=_email_validation_message,
+                )
+                _, password_input = _auth_text_field(
+                    "Passwort", "********", password=True
+                )
 
-            if not _validate_auth_inputs(email_input):
-                return
+                def handle_login() -> None:
+                    if not _validate_inputs(email_input):
+                        return
+                    try:
+                        with get_session() as session:
+                            user = _auth_service.login(
+                                session,
+                                email=email_input.value or "",
+                                password=password_input.value or "",
+                            )
+                    except ValueError as error:
+                        _show_auth_error(error)
+                        return
 
-            selected_role = role_toggle.value or ROLE_CANDIDATE
-            full_name = full_name_input.value or None
-            phone = phone_input.value or None
-            linkedin_url = linkedin_input.value or None
-            if selected_role != ROLE_CANDIDATE:
-                full_name = None
-                phone = None
-                linkedin_url = None
+                    notify("Login erfolgreich.", kind="positive")
+                    ui.navigate.to(_post_login_redirect(redirect_path, user.role))
 
-            try:
-                with get_session() as session:
-                    authenticated_user = _auth_service.register(
-                        session,
-                        email=email_input.value or "",
-                        password=password_input.value or "",
-                        role=selected_role,
-                        full_name=full_name,
-                        phone=phone,
-                        linkedin_url=linkedin_url,
-                    )
-            except ValueError as error:
-                _show_auth_error(error)
-                return
+                password_input.on("keydown.enter", handle_login)
+                action_button("Einloggen", on_click=handle_login).classes(
+                    "eh-auth-submit-button"
+                )
+                action_button(
+                    "Noch kein Konto? Registrieren",
+                    variant="ghost",
+                    on_click=lambda: ui.navigate.to(
+                        _auth_path("/register", redirect_path)
+                    ),
+                ).classes("eh-auth-secondary-button")
+                _render_auth_back_link()
+    return None
 
-            notify("Registrierung erfolgreich.", kind="positive")
-            _navigate_after_auth(
-                _post_login_redirect(redirect_path, authenticated_user.role)
-            )
 
-        with ui.column().classes("eh-auth-page"):
-            with ui.column().classes("eh-auth-card"):
-                _render_auth_brand()
+def _render_register_page(redirect_to: str) -> None | RedirectResponse:
+    redirect_path = _safe_redirect_path(redirect_to)
+    if is_authenticated():
+        return RedirectResponse(_post_login_redirect(redirect_path, get_role()))
 
-                with ui.column().classes("eh-auth-form"):
-                    ui.label("Registrieren als").classes("eh-auth-field-label")
-                    role_toggle = ui.toggle(
-                        _AUTH_ROLE_OPTIONS,
-                        value=ROLE_CANDIDATE,
-                        on_change=lambda _: sync_candidate_fields(),
-                    ).classes("eh-auth-role-toggle")
-                    role_toggle.props("unelevated no-caps spread")
+    apply_theme()
 
-                    full_name_field, full_name_input = _auth_text_field(
-                        "Vollständiger Name *",
-                        "Anna Muster",
-                    )
-                    phone_field, phone_input = _auth_text_field(
-                        "Mobilnummer *",
-                        "079 123 45 67",
-                        input_type="tel",
-                    )
-                    linkedin_field, linkedin_input = _auth_text_field(
-                        "LinkedIn-Profil (optional)",
-                        "https://www.linkedin.com/in/anna-muster",
-                        input_type="url",
-                    )
-                    _, email_input = _auth_text_field(
-                        "E-Mail *",
-                        "email@beispiel.ch",
-                        input_type="email",
-                        validation=_email_validation_message,
-                    )
-                    _, password_input = _auth_text_field(
-                        "Passwort *",
-                        "********",
-                        password=True,
-                    )
-                    full_name_input.on("keydown.enter", handle_registration)
-                    phone_input.on("keydown.enter", handle_registration)
-                    linkedin_input.on("keydown.enter", handle_registration)
-                    password_input.on("keydown.enter", handle_registration)
-                    sync_candidate_fields()
+    with ui.column().classes("eh-auth-page"):
+        with ui.column().classes("eh-auth-card"):
+            _render_auth_brand()
+            with ui.column().classes("eh-auth-form"):
+                ui.label("Registrieren als").classes("eh-auth-field-label")
+                role_toggle = ui.toggle(
+                    _AUTH_ROLE_OPTIONS, value=ROLE_CANDIDATE
+                ).classes("eh-auth-role-toggle")
+                role_toggle.props("unelevated no-caps spread")
 
-                    action_button(
-                        "Registrieren",
-                        on_click=handle_registration,
-                    ).classes("eh-auth-submit-button")
-                    action_button(
-                        "Schon ein Konto? Einloggen",
-                        variant="ghost",
-                        on_click=lambda: ui.navigate.to(
-                            _auth_path("/login", redirect_path)
-                        ),
-                    ).classes("eh-auth-secondary-button")
-                    _render_auth_back_link()
+                full_name_field, full_name_input = _auth_text_field(
+                    "Vollständiger Name *", "Anna Muster"
+                )
+                phone_field, phone_input = _auth_text_field(
+                    "Mobilnummer *", "079 123 45 67", input_type="tel"
+                )
+                linkedin_field, linkedin_input = _auth_text_field(
+                    "LinkedIn-Profil (optional)",
+                    "https://www.linkedin.com/in/anna-muster",
+                    input_type="url",
+                )
+                _, email_input = _auth_text_field(
+                    "E-Mail *",
+                    "email@beispiel.ch",
+                    input_type="email",
+                    validation=_email_validation_message,
+                )
+                _, password_input = _auth_text_field(
+                    "Passwort *", "********", password=True
+                )
+
+                candidate_fields = (full_name_field, phone_field, linkedin_field)
+
+                def sync_candidate_fields() -> None:
+                    is_candidate = role_toggle.value == ROLE_CANDIDATE
+                    for field in candidate_fields:
+                        field.visible = is_candidate
+
+                def handle_registration() -> None:
+                    if not _validate_inputs(email_input):
+                        return
+
+                    selected_role = role_toggle.value or ROLE_CANDIDATE
+                    if selected_role == ROLE_CANDIDATE:
+                        full_name = full_name_input.value or None
+                        phone = phone_input.value or None
+                        linkedin_url = linkedin_input.value or None
+                    else:
+                        full_name = phone = linkedin_url = None
+
+                    try:
+                        with get_session() as session:
+                            user = _auth_service.register(
+                                session,
+                                email=email_input.value or "",
+                                password=password_input.value or "",
+                                role=selected_role,
+                                full_name=full_name,
+                                phone=phone,
+                                linkedin_url=linkedin_url,
+                            )
+                    except ValueError as error:
+                        _show_auth_error(error)
+                        return
+
+                    notify("Registrierung erfolgreich.", kind="positive")
+                    ui.navigate.to(_post_login_redirect(redirect_path, user.role))
+
+                role_toggle.on_value_change(lambda _: sync_candidate_fields())
+                for input_element in (
+                    full_name_input,
+                    phone_input,
+                    linkedin_input,
+                    password_input,
+                ):
+                    input_element.on("keydown.enter", handle_registration)
+                sync_candidate_fields()
+
+                action_button(
+                    "Registrieren", on_click=handle_registration
+                ).classes("eh-auth-submit-button")
+                action_button(
+                    "Schon ein Konto? Einloggen",
+                    variant="ghost",
+                    on_click=lambda: ui.navigate.to(
+                        _auth_path("/login", redirect_path)
+                    ),
+                ).classes("eh-auth-secondary-button")
+                _render_auth_back_link()
+    return None
 
 
 def _render_auth_brand() -> None:
@@ -269,24 +238,6 @@ def _render_auth_back_link() -> None:
         icon="arrow_back",
         on_click=lambda: ui.navigate.to("/"),
     ).classes("eh-auth-back-link")
-
-
-def _auth_text_input(
-    label: str,
-    placeholder: str,
-    *,
-    password: bool = False,
-    input_type: str | None = None,
-    validation=None,
-):
-    _, input_element = _auth_text_field(
-        label,
-        placeholder,
-        password=password,
-        input_type=input_type,
-        validation=validation,
-    )
-    return input_element
 
 
 def _auth_text_field(
@@ -305,25 +256,25 @@ def _auth_text_field(
             password_toggle_button=password,
             validation=validation,
         ).classes("eh-input eh-auth-input")
-        input_props = "outlined"
+        props = "outlined"
         if input_type is not None:
-            input_props = f"{input_props} type={input_type}"
-        input_element.props(input_props)
+            props = f"{props} type={input_type}"
+        input_element.props(props)
         if validation is not None:
             input_element.without_auto_validation()
             input_element.on("blur", input_element.validate)
     return field, input_element
 
 
-def _validate_auth_inputs(*input_elements) -> bool:
+def _validate_inputs(*input_elements) -> bool:
     return all(input_element.validate() is True for input_element in input_elements)
 
 
 def _email_validation_message(value: str | None) -> str | None:
-    normalized_value = (value or "").strip()
-    if not normalized_value:
+    normalized = (value or "").strip()
+    if not normalized:
         return _EMAIL_EMPTY_MESSAGE
-    if _EMAIL_PATTERN.fullmatch(normalized_value):
+    if _EMAIL_PATTERN.fullmatch(normalized):
         return None
     return _EMAIL_INVALID_MESSAGE
 
@@ -354,16 +305,11 @@ def logout_current_user() -> None:
     ui.navigate.to("/")
 
 
-def _navigate_after_auth(redirect_to: str) -> None:
-    ui.navigate.to(redirect_to)
-
-
 def _post_login_redirect(redirect_to: str, role: str | None) -> str:
-
     if redirect_to != "/":
-         if role != ROLE_HR_MANAGER and _is_dashboard_path(redirect_to):
-             return "/"
-         return redirect_to
+        if role != ROLE_HR_MANAGER and _is_dashboard_path(redirect_to):
+            return "/"
+        return redirect_to
 
     if role == ROLE_HR_MANAGER:
         return "/dashboard"

@@ -13,6 +13,26 @@ from easyhire.db.models.job_posting import (
     JOB_STATUS_PUBLISHED,
 )
 from easyhire.db.models.timestamps import utc_now
+from easyhire.db.repositories._persistence import apply_known_updates, commit_and_refresh
+
+_JOB_POSTING_UPDATE_FIELDS = frozenset(
+    {
+        "title",
+        "department",
+        "location",
+        "location_type",
+        "employment_type",
+        "description",
+        "requirements_text",
+        "responsibilities_text",
+        "nice_to_have_text",
+        "salary_min",
+        "salary_max",
+        "currency",
+        "status",
+        "published_at",
+    }
+)
 
 
 class JobPostingRepository:
@@ -67,10 +87,7 @@ class JobPostingRepository:
             status=status,
             published_at=published_at,
         )
-        session.add(posting)
-        session.commit()
-        session.refresh(posting)
-        return posting
+        return commit_and_refresh(session, posting)
 
     def get_by_id(self, session: Session, job_posting_id: int) -> JobPosting | None:
         return session.get(JobPosting, job_posting_id)
@@ -85,14 +102,14 @@ class JobPostingRepository:
         if posting is None:
             return None
 
-        for field_name, value in updates.items():
-            setattr(posting, field_name, value)
+        apply_known_updates(
+            posting,
+            updates,
+            allowed_fields=_JOB_POSTING_UPDATE_FIELDS,
+        )
         posting.updated_at = utc_now()
 
-        session.add(posting)
-        session.commit()
-        session.refresh(posting)
-        return posting
+        return commit_and_refresh(session, posting)
 
     def close_or_archive(
         self,

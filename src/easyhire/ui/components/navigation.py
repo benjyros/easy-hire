@@ -1,49 +1,68 @@
+from collections.abc import Callable
+
 from nicegui import ui
 
 from easyhire.core.session_state import get_role, is_authenticated
-from easyhire.db.models.user_account import ROLE_CANDIDATE, ROLE_HR_MANAGER
-from easyhire.services import AuthService
+from easyhire.ui.components.brand import easyhire_brand
 from easyhire.ui.components.buttons import action_button
-from easyhire.ui.components.notifications import notify
-
-_ROLE_LABELS = {
-    ROLE_CANDIDATE: "Bewerber",
-    ROLE_HR_MANAGER: "HR/Firma",
-}
 
 
-def auth_navigation() -> None:
-    """Render the shared navigation with auth-aware actions."""
-
-    with ui.row().classes("w-full items-center justify-between gap-3 flex-wrap"):
-        ui.link("EasyHire", "/").classes("eh-h3")
-
-        with ui.row().classes("items-center gap-2 flex-wrap"):
-            if is_authenticated():
-                role_label = _ROLE_LABELS.get(get_role(), "Angemeldet")
-                ui.label(role_label).classes("eh-badge eh-badge-secondary")
-                action_button(
-                    "Logout",
-                    variant="outline",
-                    icon="logout",
-                    on_click=_logout_current_user,
-                )
-                return
-
-            action_button(
-                "Login",
-                variant="outline",
-                icon="login",
-                on_click=lambda: ui.navigate.to("/login"),
+def render_public_header(*, redirect_to: str = "/") -> None:
+    with ui.element("header").classes("eh-page-header"):
+        with ui.row().classes("eh-page-container eh-page-nav"):
+            easyhire_brand()
+            render_public_auth_actions(
+                redirect_to=redirect_to,
+                include_register=True,
             )
+
+
+def render_public_auth_actions(
+    *,
+    redirect_to: str,
+    include_register: bool = False,
+    classes: str = "eh-jobs-header-actions",
+) -> None:
+    from easyhire.ui.pages.auth import (
+        auth_login_path,
+        auth_register_path,
+        auth_role_label,
+        logout_current_user,
+    )
+
+    with ui.row().classes(classes):
+        if is_authenticated():
+            ui.label(auth_role_label(get_role())).classes("eh-jobs-auth-badge")
+            action_button(
+                "Logout",
+                variant="outline",
+                icon="logout",
+                on_click=logout_current_user,
+            ).classes("eh-jobs-login-button")
+            return
+
+        action_button(
+            "Login",
+            icon="login",
+            on_click=lambda: ui.navigate.to(auth_login_path(redirect_to)),
+        ).classes("eh-jobs-login-button")
+        if include_register:
             action_button(
                 "Registrieren",
+                variant="outline",
                 icon="person_add",
-                on_click=lambda: ui.navigate.to("/register"),
-            )
+                on_click=lambda: ui.navigate.to(auth_register_path(redirect_to)),
+            ).classes("eh-jobs-login-button")
 
 
-def _logout_current_user() -> None:
-    AuthService().logout()
-    notify("Du wurdest abgemeldet.", kind="positive")
-    ui.navigate.to("/login")
+def render_dashboard_header(*, on_logout: Callable[[], None]) -> None:
+    with ui.element("header").classes("eh-page-header"):
+        with ui.row().classes("eh-page-container eh-page-nav"):
+            easyhire_brand("HR-Dashboard")
+
+            action_button(
+                "Abmelden",
+                variant="outline",
+                icon="logout",
+                on_click=on_logout,
+            ).classes("eh-dashboard-logout-button")

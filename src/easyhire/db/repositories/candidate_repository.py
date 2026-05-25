@@ -4,6 +4,9 @@ from sqlmodel import Session, select
 
 from easyhire.db.models import Candidate
 from easyhire.db.models.timestamps import utc_now
+from easyhire.db.repositories._persistence import apply_known_updates, commit_and_refresh
+
+_CANDIDATE_UPDATE_FIELDS = frozenset({"full_name", "phone", "linkedin_url"})
 
 
 class CandidateRepository:
@@ -28,10 +31,7 @@ class CandidateRepository:
             phone=phone,
             linkedin_url=linkedin_url,
         )
-        session.add(candidate)
-        session.commit()
-        session.refresh(candidate)
-        return candidate
+        return commit_and_refresh(session, candidate)
 
     def get_by_id(self, session: Session, candidate_id: int) -> Candidate | None:
         return session.get(Candidate, candidate_id)
@@ -56,11 +56,11 @@ class CandidateRepository:
         if candidate is None:
             return None
 
-        for field_name, value in updates.items():
-            setattr(candidate, field_name, value)
+        apply_known_updates(
+            candidate,
+            updates,
+            allowed_fields=_CANDIDATE_UPDATE_FIELDS,
+        )
         candidate.updated_at = utc_now()
 
-        session.add(candidate)
-        session.commit()
-        session.refresh(candidate)
-        return candidate
+        return commit_and_refresh(session, candidate)

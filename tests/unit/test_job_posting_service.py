@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,3 +28,94 @@ def test_job_posting_rejects_invalid_salary_range() -> None:
             ),
             created_by_user_account_id=1,
         )
+
+
+def test_job_posting_normalizes_text_and_currency_before_create() -> None:
+    repository = _RecordingJobPostingRepository()
+    service = JobPostingService(repository=repository)
+
+    service.create(
+        object(),
+        JobPostingCreate(
+            title="  Backend Engineer  ",
+            department="  Engineering  ",
+            location="  Zurich  ",
+            description="  Build EasyHire services.  ",
+            requirements_text="  Python and SQLModel  ",
+            responsibilities_text="   ",
+            salary_min=Decimal("90000"),
+            currency="chf",
+        ),
+        created_by_user_account_id=1,
+    )
+
+    assert repository.created_kwargs["title"] == "Backend Engineer"
+    assert repository.created_kwargs["requirements_text"] == "Python and SQLModel"
+    assert repository.created_kwargs["responsibilities_text"] is None
+    assert repository.created_kwargs["currency"] == "CHF"
+
+
+class _RecordingJobPostingRepository:
+    def __init__(self) -> None:
+        self.created_kwargs = {}
+
+    def create(self, session, **kwargs):
+        self.created_kwargs = kwargs
+        return _job_posting(
+            id=1,
+            title=kwargs["title"],
+            department=kwargs["department"],
+            location=kwargs["location"],
+            description=kwargs["description"],
+            requirements_text=kwargs["requirements_text"],
+            location_type=kwargs["location_type"],
+            employment_type=kwargs["employment_type"],
+            responsibilities_text=kwargs["responsibilities_text"],
+            nice_to_have_text=kwargs["nice_to_have_text"],
+            salary_min=kwargs["salary_min"],
+            salary_max=kwargs["salary_max"],
+            currency=kwargs["currency"],
+            status=kwargs["status"],
+            published_at=kwargs["published_at"],
+        )
+
+
+def _job_posting(
+    *,
+    id: int,
+    title: str,
+    status: str = "draft",
+    department: str = "Engineering",
+    location: str = "Zurich",
+    description: str = "Build EasyHire services.",
+    requirements_text: str = "Python and SQLModel",
+    location_type: str = "hybrid",
+    employment_type: str = "full_time",
+    responsibilities_text: str | None = None,
+    nice_to_have_text: str | None = None,
+    salary_min: Decimal | None = None,
+    salary_max: Decimal | None = None,
+    currency: str | None = None,
+    published_at=None,
+):
+    now = datetime(2026, 5, 13, tzinfo=timezone.utc)
+    return SimpleNamespace(
+        id=id,
+        created_by_user_account_id=1,
+        title=title,
+        department=department,
+        location=location,
+        description=description,
+        requirements_text=requirements_text,
+        location_type=location_type,
+        employment_type=employment_type,
+        responsibilities_text=responsibilities_text,
+        nice_to_have_text=nice_to_have_text,
+        salary_min=salary_min,
+        salary_max=salary_max,
+        currency=currency,
+        status=status,
+        published_at=published_at,
+        created_at=now,
+        updated_at=now,
+    )
