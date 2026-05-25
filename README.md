@@ -139,20 +139,20 @@ easy-hire/
 
 ## 🖼️ GUI Mockups
 
-The SVG mockups below document the planned EasyHire user interface across the public, candidate, and HR manager flows. Each preview links to the full-size SVG file.
+The SVG mockups below document the planned EasyHire user interface across the public, candidate, and HR manager flows. Each preview links to the full-size SVG file. The previews are rendered at half of their source width so small vector text stays crisp in Markdown viewers.
 
 | Mockups |
 |----|
-| <a href="./gui-mockups/Homepage.svg"><img src="./gui-mockups/Homepage.svg" alt="Homepage mockup" width="760"></a><br>Homepage |
-| <a href="./gui-mockups/Log%20In.svg"><img src="./gui-mockups/Log%20In.svg" alt="Log in mockup" width="760"></a><br>Log In |
-| <a href="./gui-mockups/Register%20as%20Applicant.svg"><img src="./gui-mockups/Register%20as%20Applicant.svg" alt="Register as applicant mockup" width="760"></a><br>Register as Applicant |
-| <a href="./gui-mockups/Register%20as%20HR%20Manager.svg"><img src="./gui-mockups/Register%20as%20HR%20Manager.svg" alt="Register as HR manager mockup" width="760"></a><br>Register as HR Manager |
-| <a href="./gui-mockups/Job%20Detail.svg"><img src="./gui-mockups/Job%20Detail.svg" alt="Job detail mockup" width="760"></a><br>Job Detail |
-| <a href="./gui-mockups/Application%20Overview.svg"><img src="./gui-mockups/Application%20Overview.svg" alt="Application overview mockup" width="760"></a><br>Application Overview |
-| <a href="./gui-mockups/Applicants%20Overivew.svg"><img src="./gui-mockups/Applicants%20Overivew.svg" alt="Applicants overview mockup" width="760"></a><br>Applicants Overview |
-| <a href="./gui-mockups/Applicant%20Detail.svg"><img src="./gui-mockups/Applicant%20Detail.svg" alt="Applicant detail mockup" width="760"></a><br>Applicant Detail |
-| <a href="./gui-mockups/Neue%20Stellenanzeige.svg"><img src="./gui-mockups/Neue%20Stellenanzeige.svg" alt="New job posting mockup" width="760"></a><br>New Job Posting |
-| <a href="./gui-mockups/Stellenanzeige%20bearbeiten.svg"><img src="./gui-mockups/Stellenanzeige%20bearbeiten.svg" alt="Edit job posting mockup" width="760"></a><br>Edit Job Posting |
+| <a href="./gui-mockups/Homepage.svg"><img src="./gui-mockups/Homepage.svg" alt="Homepage mockup" width="962"></a><br>Homepage |
+| <a href="./gui-mockups/Log%20In.svg"><img src="./gui-mockups/Log%20In.svg" alt="Log in mockup" width="960"></a><br>Log In |
+| <a href="./gui-mockups/Register%20as%20Applicant.svg"><img src="./gui-mockups/Register%20as%20Applicant.svg" alt="Register as applicant mockup" width="960"></a><br>Register as Applicant |
+| <a href="./gui-mockups/Register%20as%20HR%20Manager.svg"><img src="./gui-mockups/Register%20as%20HR%20Manager.svg" alt="Register as HR manager mockup" width="960"></a><br>Register as HR Manager |
+| <a href="./gui-mockups/Job%20Detail.svg"><img src="./gui-mockups/Job%20Detail.svg" alt="Job detail mockup" width="962"></a><br>Job Detail |
+| <a href="./gui-mockups/Application%20Overview.svg"><img src="./gui-mockups/Application%20Overview.svg" alt="Application overview mockup" width="962"></a><br>Application Overview |
+| <a href="./gui-mockups/Applicants%20Overivew.svg"><img src="./gui-mockups/Applicants%20Overivew.svg" alt="Applicants overview mockup" width="962"></a><br>Applicants Overview |
+| <a href="./gui-mockups/Applicant%20Detail.svg"><img src="./gui-mockups/Applicant%20Detail.svg" alt="Applicant detail mockup" width="962"></a><br>Applicant Detail |
+| <a href="./gui-mockups/Neue%20Stellenanzeige.svg"><img src="./gui-mockups/Neue%20Stellenanzeige.svg" alt="New job posting mockup" width="962"></a><br>New Job Posting |
+| <a href="./gui-mockups/Stellenanzeige%20bearbeiten.svg"><img src="./gui-mockups/Stellenanzeige%20bearbeiten.svg" alt="Edit job posting mockup" width="962"></a><br>Edit Job Posting |
 
 ---
 
