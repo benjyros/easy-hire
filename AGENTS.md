@@ -2,16 +2,14 @@
 
 Shared instructions for AI coding agents working on EasyHire.
 
-This file is the canonical project guidance for Codex, Copilot, Claude, Gemini, and similar tools. Keep it concise, English-only, and aligned with `README.md`, `CONTRIBUTING.md`, `docs/er_diagram.md`, and `docs/service-contracts.md`.
+This file is the canonical project guidance for Codex, Copilot, Claude, Gemini, and similar tools. Keep it concise, English-only, and aligned with `README.md` and `CONTRIBUTING.md`.
 
 ## First Read
 
 Before changing code, read these files:
 
-- `README.md` for project scope, setup, app flow, and team responsibilities.
+- `README.md` for project scope, setup, app flow, database model, and team responsibilities.
 - `CONTRIBUTING.md` for branch, commit, review, and PR rules.
-- `docs/er_diagram.md` for database tables, fields, relationships, and constraints.
-- `docs/service-contracts.md` for service method boundaries and data ownership rules.
 - `.agents/skills/easyhire-brand-guidelines/references/easyhire-brand-guidelines.md` before UI work.
 
 If an issue conflicts with the current docs, stop and surface the conflict before implementing.
@@ -82,7 +80,7 @@ If the virtual environment is active in the shell, `pytest -q` is enough. In aut
 - SQLModel table definitions live in `src/easyhire/db/models/`.
 - Repositories live in `src/easyhire/db/repositories/`.
 - Use SQLModel/ORM APIs; do not write raw SQL for normal CRUD.
-- Keep model fields aligned with `docs/er_diagram.md`.
+- Keep model fields aligned with the database overview in `README.md`.
 - Ownership fields such as `candidate_id` and `created_by_user_account_id` must come from the authenticated server-side session, not from trusted client input.
 - Commit and refresh persisted records in repositories so generated IDs are available to services.
 
@@ -120,7 +118,7 @@ If the virtual environment is active in the shell, `pytest -q` is enough. In aut
 ## Documentation Rules
 
 - Keep repository docs in English.
-- Update `README.md`, `docs/service-contracts.md`, or `docs/er_diagram.md` when architecture, service contracts, data fields, or workflows change.
+- Update `README.md` when architecture, service contracts, data fields, or workflows change.
 - Keep AI instruction files aligned: `AGENTS.md`, `.github/copilot-instructions.md`, `CLAUDE.md`, and `GEMINI.md`.
 - Do not duplicate long guidance across files. `AGENTS.md` is the source of truth; tool-specific files should point back here and only add tool-specific loading notes.
 
