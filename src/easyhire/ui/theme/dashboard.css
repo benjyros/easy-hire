@@ -1,0 +1,571 @@
+/* HR dashboard and applicant detail styles. */
+
+.eh-dashboard-main {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  gap: 24px;
+  padding: 32px 24px 48px;
+}
+
+.eh-dashboard-logout-button {
+  min-height: 36px;
+  padding: 8px 16px;
+  border-radius: var(--eh-radius);
+}
+
+.eh-dashboard-stat-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.eh-dashboard-stat-card {
+  min-height: 110px;
+  justify-content: center;
+  padding: 24px;
+}
+
+.eh-dashboard-stat-content {
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eh-dashboard-stat-copy {
+  gap: 4px;
+  min-width: 0;
+}
+
+.eh-dashboard-stat-label {
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.eh-dashboard-stat-value {
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.eh-dashboard-stat-icon {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--eh-radius-card);
+  font-size: 22px;
+}
+
+.eh-dashboard-stat-icon.primary {
+  background: var(--eh-primary-soft);
+  color: var(--eh-primary);
+}
+
+.eh-dashboard-stat-icon.success {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-dashboard-stat-icon.warning {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-dashboard-tabs {
+  width: 100%;
+  align-items: flex-end;
+  gap: 24px;
+  border-bottom: 1px solid var(--eh-border);
+}
+
+.eh-dashboard-tab {
+  appearance: none;
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--eh-muted-foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.eh-dashboard-tab-active {
+  border-color: var(--eh-primary);
+  color: var(--eh-primary);
+}
+
+.eh-dashboard-tab:hover {
+  color: var(--eh-primary);
+}
+
+.eh-dashboard-controls {
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-filter {
+  width: min(100%, 280px);
+}
+
+.eh-dashboard-card {
+  overflow: hidden;
+}
+
+.eh-dashboard-table {
+  width: 100%;
+  overflow-x: auto;
+  padding: 24px;
+}
+
+.eh-dashboard-table-row {
+  display: grid;
+  width: 100%;
+  min-width: 820px;
+  grid-template-columns:
+    minmax(160px, 1.3fr) minmax(180px, 1.5fr) minmax(112px, 0.75fr)
+    minmax(128px, 0.85fr) minmax(132px, 0.85fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.eh-dashboard-table-row.header {
+  padding: 0 20px 12px;
+  color: var(--eh-muted-foreground);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.eh-dashboard-table-row.data {
+  appearance: none;
+  min-height: 64px;
+  margin: 0 0 12px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  color: var(--eh-foreground);
+  font: inherit;
+  padding: 16px 20px;
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.eh-dashboard-table-row.data:hover,
+.eh-dashboard-table-row.data.selected {
+  border-color: var(--eh-primary-border-strong);
+  box-shadow: var(--eh-shadow-md);
+}
+
+.eh-dashboard-cell-strong {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.eh-dashboard-cell-muted {
+  overflow-wrap: anywhere;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.eh-dashboard-score,
+.eh-dashboard-status {
+  padding: 5px 10px;
+  font-weight: 800;
+}
+
+.eh-dashboard-score.positive {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-dashboard-score.warning {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-dashboard-score.negative {
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
+}
+
+.eh-dashboard-score-pending,
+.eh-dashboard-status-submitted {
+  background: var(--eh-secondary);
+  color: var(--eh-muted-foreground);
+}
+
+.eh-dashboard-status-reviewed {
+  background: var(--eh-primary-soft);
+  color: var(--eh-primary);
+}
+
+.eh-dashboard-status-shortlisted,
+.eh-dashboard-status-hired {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-dashboard-status-interview {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-dashboard-status-rejected {
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
+}
+
+.eh-dashboard-empty-card {
+  gap: 8px;
+  padding: 24px;
+}
+
+.eh-dashboard-job-list {
+  width: 100%;
+  gap: 16px;
+  padding: 24px;
+}
+
+.eh-dashboard-job-row {
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  padding: 20px;
+}
+
+.eh-dashboard-job-copy {
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eh-dashboard-job-title-line {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-job-title {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.eh-dashboard-job-meta {
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-job-meta-item {
+  align-items: center;
+  gap: 6px;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.eh-dashboard-job-meta-item .q-icon {
+  color: var(--eh-primary);
+  font-size: 16px;
+}
+
+.eh-dashboard-job-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eh-dashboard-create-button {
+  min-height: 40px;
+  padding: 10px 18px;
+  white-space: nowrap;
+}
+
+.eh-dashboard-row-action-button {
+  min-height: 36px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.eh-dashboard-job-status {
+  min-height: 24px;
+  padding: 4px 10px;
+  font-weight: 800;
+}
+
+.eh-dashboard-job-status-published {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-dashboard-job-status-draft {
+  background: var(--eh-secondary);
+  color: var(--eh-muted-foreground);
+}
+
+.eh-dashboard-job-status-closed {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-dashboard-job-status-archived {
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
+}
+
+.eh-applicant-detail-page {
+  width: 100%;
+  gap: 24px;
+}
+
+.eh-applicant-back-button {
+  width: fit-content;
+  min-height: 36px;
+  padding: 8px 16px;
+}
+
+.eh-applicant-hero {
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+}
+
+.eh-applicant-avatar {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--eh-primary-soft);
+  color: var(--eh-primary);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.eh-applicant-hero-copy {
+  gap: 2px;
+  min-width: 0;
+}
+
+.eh-applicant-name {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.eh-applicant-hero-subtitle {
+  overflow-wrap: anywhere;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eh-applicant-layout {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 0.95fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.eh-applicant-main-column,
+.eh-applicant-side-column {
+  width: 100%;
+  gap: 24px;
+}
+
+.eh-applicant-card {
+  overflow: hidden;
+}
+
+.eh-applicant-action-body,
+.eh-applicant-centered-body {
+  width: 100%;
+  padding: 24px;
+}
+
+.eh-applicant-action-body {
+  gap: 16px;
+}
+
+.eh-applicant-centered-body {
+  min-height: 112px;
+  align-items: center;
+  justify-content: center;
+}
+
+.eh-applicant-score-body {
+  width: 100%;
+  min-height: 150px;
+  align-items: center;
+  gap: 32px;
+  padding: 32px 24px;
+}
+
+.eh-applicant-score-copy {
+  width: 160px;
+  gap: 8px;
+  flex: 0 0 160px;
+}
+
+.eh-applicant-score-value {
+  font-family: var(--font-plus-jakarta);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.eh-applicant-score-value.positive,
+.eh-applicant-progress-fill.positive {
+  color: var(--eh-success);
+}
+
+.eh-applicant-score-value.warning,
+.eh-applicant-progress-fill.warning {
+  color: var(--eh-accent);
+}
+
+.eh-applicant-score-value.negative,
+.eh-applicant-progress-fill.negative {
+  color: var(--eh-destructive);
+}
+
+.eh-applicant-score-value.pending,
+.eh-applicant-progress-fill.pending {
+  color: var(--eh-muted-foreground);
+}
+
+.eh-applicant-progress-column {
+  width: 100%;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eh-applicant-muted-label {
+  color: var(--eh-muted-foreground);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.eh-applicant-progress-track {
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--eh-muted);
+}
+
+.eh-applicant-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.eh-applicant-progress-fill.positive {
+  background: var(--eh-success);
+}
+
+.eh-applicant-progress-fill.warning {
+  background: var(--eh-accent);
+}
+
+.eh-applicant-progress-fill.negative {
+  background: var(--eh-destructive);
+}
+
+.eh-applicant-progress-fill.pending {
+  background: var(--eh-muted-foreground);
+}
+
+.eh-applicant-note-panel {
+  width: 100%;
+  gap: 8px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
+  background: var(--eh-muted);
+  padding: 16px;
+}
+
+.eh-applicant-pdf-preview {
+  width: 100%;
+  padding: 24px;
+}
+
+.eh-applicant-pdf-frame {
+  display: block;
+  width: 100%;
+  min-height: 640px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
+  background: var(--eh-background);
+}
+
+.eh-applicant-open-resume-button {
+  min-height: 36px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.eh-applicant-contact-item {
+  gap: 4px;
+}
+
+.eh-applicant-contact-value {
+  overflow-wrap: anywhere;
+  color: var(--eh-foreground);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.eh-applicant-contact-link {
+  color: var(--eh-primary);
+  text-decoration: none;
+}
+
+.eh-applicant-contact-link:hover {
+  text-decoration: underline;
+}
+
+.eh-applicant-status-select {
+  width: 100%;
+}

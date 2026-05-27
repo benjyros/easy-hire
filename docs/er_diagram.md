@@ -14,11 +14,11 @@ This document captures the planned target domain model for EasyHire.
 - The schema stays in 3NF for the transactional core.
 - Authentication is included in the planned model, but it is kept separate from the recruiting domain data.
 - `UserAccount` and `Candidate` are intentionally separate. Login data, password handling, and roles do not belong in the candidate profile table.
-- `Application` is the join entity and owns job-specific data such as `match_score`, `additional_info_text`, resume metadata, and recruitment workflow status.
+- `Application` is the join entity and owns job-specific data such as `match_score`, match explanation metadata, `additional_info_text`, resume metadata, and recruitment workflow status.
 - Uploaded resume files should not be stored as BLOBs inside SQLite. Store the actual PDF in a local folder such as `data/uploads/` and keep only the metadata and extracted text in the database. Because these files contain PII, the uploads directory must be excluded from version control.
 - For the current project scope, each application has exactly one resume PDF, so a separate document table is unnecessary complexity. This local-filesystem approach is an accepted course-scope limitation, but on Render it uses ephemeral storage, so uploaded files may be lost on restart or redeploy unless the app is later moved to persistent disk or object storage.
 - `resume_extracted_text` is derived data from the uploaded PDF and is stored directly on `applications` for matching and auditability. It is still untrusted candidate input; when OpenAI scoring is enabled, the matching service extracts structured resume facts from it before scoring.
-- `match_score` stays nullable until scoring has completed.
+- `match_score` stays nullable until scoring has completed. `match_source`, `match_reasoning_summary`, `match_evidence_text`, and `match_suspicious_instructions_detected` store compact HR-facing matching context when available.
 - `JobPosting` includes search and publishing metadata needed for the public listing and HR dashboard.
 - Ownership fields such as `candidate_id` and `created_by_user_account_id` should be derived from the authenticated session on the server, not trusted from client input.
 - No separate `companies` or `organizations` table is needed for the current course scope. That should only be introduced if multi-company tenancy becomes a real requirement.
@@ -86,6 +86,10 @@ This document captures the planned target domain model for EasyHire.
 | `resume_extracted_text` | text | NULL | Text extracted from the PDF for matching |
 | `additional_info_text` | text | NULL | Optional free-text information entered by the candidate |
 | `match_score` | integer | NULL, CHECK 0..100 | AI score once available |
+| `match_source` | string | NULL, constrained | `openai`, `mock`, or `unavailable` |
+| `match_reasoning_summary` | text | NULL | Short German HR-facing explanation returned by the matching flow |
+| `match_evidence_text` | text | NULL | Short German resume evidence snippets used for matching |
+| `match_suspicious_instructions_detected` | boolean | NOT NULL, default false | Whether prompt-injection-like resume text was detected |
 | `status` | string | NOT NULL, constrained | `submitted`, `reviewed`, `shortlisted`, `interview`, `rejected`, `hired` |
 | `submitted_at` | datetime | NOT NULL | Submission timestamp |
 | `updated_at` | datetime | NOT NULL | Audit timestamp |
@@ -105,6 +109,7 @@ This document captures the planned target domain model for EasyHire.
 - `candidates.user_account_id` should be `UNIQUE NOT NULL`.
 - `applications` should enforce `UNIQUE (candidate_id, job_posting_id)` to prevent duplicate applications for the same position.
 - `applications.match_score` should use a `CHECK` constraint to stay within `0` to `100` and remain nullable before scoring.
+- `applications.match_source` should be constrained to `openai`, `mock`, or `unavailable` when present.
 - `applications.status` should be constrained to the allowed workflow values.
 - `job_postings.status` should be constrained to the allowed publication states.
 - `user_accounts.role` should be constrained to the supported roles.

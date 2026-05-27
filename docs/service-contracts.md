@@ -44,8 +44,8 @@ def logout(self) -> None: ...
 ### Notes
 
 - Supported roles are `candidate` and `hr_manager`.
-- Candidate registration also creates the required linked `Candidate` profile with `full_name`, `phone`, and `linkedin_url`.
-- `phone` and `linkedin_url` are required for candidate registration, but HR/Firma registration ignores candidate profile fields.
+- Candidate registration also creates the required linked `Candidate` profile with `full_name`, required `phone`, and optional `linkedin_url`.
+- `full_name` and `phone` are required for candidate registration. `linkedin_url` is optional, but must be a valid LinkedIn profile URL when provided. HR/Firma registration ignores candidate profile fields.
 - HR/Firma registration creates an HR account only; company profiles and subscriptions are future extensions.
 - Passwords are stored only as hashes from `easyhire.core.security.hash_password()`.
 - Successful registration and login store only `user_account_id`, `role`, and optional `candidate_id` in `app.storage.user`.
@@ -64,6 +64,8 @@ def logout(self) -> None: ...
 | `get(session, id)` | `Session`, `int` | `JobPostingRead` | Get a single job posting by ID. Raises `NotFoundError` if missing |
 | `list(session)` | `Session` | `list[JobPostingRead]` | Return all job postings |
 | `list_published(session)` | `Session` | `list[JobPostingRead]` | Return only published job postings, ordered by publication time |
+| `list_dashboard_rows(session, status)` | `Session`, optional `str` | `list[JobPostingRead]` | Return job postings for the HR dashboard, optionally filtered by status and ordered for dashboard display |
+| `get_dashboard_stats(session)` | `Session` | `JobPostingDashboardStats` | Return aggregate job posting counts for dashboard stat cards |
 | `update(session, id, data)` | `Session`, `int`, `JobPostingUpdate` | `JobPostingRead` | Update an existing job posting. Raises `NotFoundError` if missing |
 | `close_or_archive(session, id, status)` | `Session`, `int`, `str` | `JobPostingRead` | Close or archive a job posting. Raises `NotFoundError` if missing |
 
@@ -74,6 +76,8 @@ def create(self, session: Session, data: JobPostingCreate, *, created_by_user_ac
 def get(self, session: Session, id: int) -> JobPostingRead: ...
 def list(self, session: Session) -> list[JobPostingRead]: ...
 def list_published(self, session: Session) -> list[JobPostingRead]: ...
+def list_dashboard_rows(self, session: Session, status: str | None = None) -> list[JobPostingRead]: ...
+def get_dashboard_stats(self, session: Session) -> JobPostingDashboardStats: ...
 def update(self, session: Session, id: int, data: JobPostingUpdate) -> JobPostingRead: ...
 def close_or_archive(self, session: Session, id: int, status: str) -> JobPostingRead: ...
 ```
@@ -84,6 +88,8 @@ Job postings are closed or archived rather than hard-deleted, because applicatio
 
 Each method takes a `Session` as the first argument. NiceGUI pages obtain the session via `easyhire.db.session.get_session()` so the caller controls the session lifetime; the injected `JobPostingRepository` owns commit and refresh. Tests can pass a fake repository or use an in-memory SQLite engine.
 
+`JobPostingDashboardStats` contains aggregate job posting counts such as `active_jobs`. The dashboard combines these counts with `ApplicationDashboardStats` instead of calculating job aggregates in the UI.
+
 ---
 
 ## ApplicationService
@@ -92,7 +98,7 @@ Each method takes a `Session` as the first argument. NiceGUI pages obtain the se
 
 | Method | Input | Returns | Description |
 |---|---|---|---|
-| `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score, returns the result |
+| `submit(session, data, resume_upload, *, candidate_id)` | `Session`, `ApplicationCreate`, `ResumeUpload`, `int` | `ApplicationRead` | Create application; the candidate ID is supplied by the caller from session context. Stores the resume PDF locally, extracts text, calculates the score and compact match metadata, returns the result |
 | `get(session, id)` | `Session`, `int` | `ApplicationRead` | Get a single application by ID. Raises `NotFoundError` if missing |
 | `list(session, job_posting_id, sort_by, order)` | `Session`, see below | `list[ApplicationRead]` | Return applications with optional filtering and sorting |
 | `list_dashboard_rows(session, job_posting_id, sort_by, order, submitted_at_order)` | `Session`, see below | `list[ApplicationDashboardRow]` | Return lightweight HR dashboard table rows with application data plus related candidate, account, and job display data |
@@ -131,11 +137,13 @@ The candidate identity for `submit()` is resolved from the authenticated session
 
 `ApplicationCreate` should contain application-specific text fields only, for example `job_posting_id` and optional `additional_info_text`.
 
-The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, and basic resume metadata if required.
+`ApplicationService.submit()` is the canonical validation point for resume uploads. It rejects empty uploads, non-PDF uploads, and PDFs larger than the configured maximum upload size before writing files or calculating scores. The UI may perform the same checks early for immediate feedback, but persisted behavior must not depend on UI-only validation.
+
+The resulting `ApplicationRead` should expose the fields needed by the UI, including the application status, match score, compact match metadata, and basic resume metadata if required.
 
 `ApplicationDashboardRow` is a lightweight HR-dashboard table read model. It is still application-based: the row identity is the application ID and it exposes application-owned fields such as `match_score`, `status`, `submitted_at`, and resume metadata. It adds related display fields such as `candidate_name`, `candidate_email`, optional candidate contact fields, and `job_posting_title` so the UI does not query repositories directly. Long free-text fields such as `additional_info_text` are intentionally excluded from table rows.
 
-`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text` for the selected application detail view. Dashboard repository reads use outer joins and neutral service-level missing-data labels for robustness with incomplete legacy local databases; new rows are protected by SQLite foreign-key enforcement.
+`ApplicationDashboardDetailRow` extends the dashboard row with `additional_info_text`, `match_source`, `match_reasoning_summary`, `match_evidence_text`, and `match_suspicious_instructions_detected` for the selected application detail view. HR-facing matching text such as `match_reasoning_summary` and `match_evidence_text` should be stored in German, while technical JSON field names remain English. Dashboard repository reads use outer joins and neutral service-level missing-data labels for robustness with incomplete legacy local databases; new rows are protected by SQLite foreign-key enforcement.
 
 `ApplicationResumeFile` contains the server-local PDF `path`, original `filename`, and `media_type` for a single application. It is used by the protected HR dashboard preview route; pages should expose a route URL to the browser, not the raw local storage path.
 
@@ -161,12 +169,15 @@ Each method takes a `Session` as the first argument; NiceGUI pages obtain it fro
 | Method | Input | Returns | Description |
 |---|---|---|---|
 | `score_resume(resume_text, job_description)` | `str`, `str` | `int \| None` | Compare extracted resume text with the job description and return match score (0–100), or `None` if real scoring cannot complete |
+| `score_resume_detailed(resume_text, job_description)` | `str`, `str` | `ResumeMatch` | Return score plus source, reasoning summary, evidence snippets, and suspicious-instruction flag for persistence |
 
 ### Signature
 
 ```python
 @staticmethod
 def score_resume(resume_text: str, job_description: str) -> int | None: ...
+@staticmethod
+def score_resume_detailed(resume_text: str, job_description: str) -> ResumeMatch: ...
 ```
 
 ### Notes
@@ -177,6 +188,7 @@ def score_resume(resume_text: str, job_description: str) -> int | None: ...
 - The default OpenAI model is `gpt-5-nano`; override it with `EASYHIRE_OPENAI_MODEL`
 - OpenAI calls use `store=False`, minimal reasoning, and a bounded `EASYHIRE_OPENAI_MAX_OUTPUT_TOKENS` value
 - Returns an integer in range `0–100`, or `None` when OpenAI scoring fails so `applications.match_score` can remain unset
+- `score_resume_detailed()` is used by `ApplicationService.submit()` so HR can see whether the score came from `openai`, `mock`, or `unavailable`, plus a short German reasoning summary and German evidence snippets when available
 - Resume text must be extracted from the uploaded PDF before this service is called
 - Called by `ApplicationService.submit()` — not called directly from UI
 

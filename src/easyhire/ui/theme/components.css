@@ -1,0 +1,339 @@
+/* Shared surfaces, badges, inputs, lists, and brand styles. */
+
+.eh-page-shell {
+  width: min(100%, 1024px);
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  gap: 32px;
+}
+
+@media (min-width: 768px) {
+  .eh-page-shell {
+    padding: 24px 24px 48px;
+  }
+}
+
+.eh-page {
+  width: 100%;
+  min-height: 100vh;
+  gap: 0;
+  background: var(--eh-background);
+}
+
+.eh-page-header {
+  width: 100%;
+  border-bottom: 1px solid var(--eh-border);
+  background: var(--eh-card);
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-page-nav {
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.eh-page-container {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* NiceGUI wraps page content in `.nicegui-content` with default padding.
+   Full-bleed pages override it through their root class. */
+.nicegui-content:has(.eh-page),
+.nicegui-content:has(.eh-auth-page) {
+  padding: 0;
+}
+
+.eh-section {
+  width: 100%;
+  gap: 16px;
+}
+
+.eh-stack-sm {
+  gap: 8px;
+}
+
+.eh-stack-md {
+  gap: 12px;
+}
+
+.eh-stack-lg {
+  gap: 16px;
+}
+
+/* Card surface family. Use the `.eh-card-*` classes via the `card()` helper. */
+.eh-card,
+.eh-auth-card,
+.eh-dashboard-stat-card,
+.eh-dashboard-card,
+.eh-dashboard-empty-card,
+.eh-applicant-card,
+.eh-jobs-empty-card,
+.eh-application-card,
+.eh-job-detail-card,
+.eh-job-card {
+  width: 100%;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius-card);
+  background: var(--eh-card);
+  color: var(--eh-card-foreground);
+  box-shadow: var(--eh-shadow-sm);
+}
+
+.eh-card {
+  padding: 16px;
+}
+
+.eh-card-header {
+  width: 100%;
+  min-height: 80px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--eh-border);
+  padding: 24px;
+}
+
+.eh-card-title-group {
+  gap: 4px;
+  min-width: 0;
+}
+
+.eh-card-title {
+  color: var(--eh-foreground);
+  font-family: var(--font-plus-jakarta);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.eh-card-subtitle {
+  overflow-wrap: anywhere;
+  color: var(--eh-muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.eh-card-body {
+  width: 100%;
+  gap: 16px;
+  padding: 24px;
+}
+
+.eh-surface-muted {
+  background: var(--eh-muted);
+}
+
+.eh-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--eh-border);
+}
+
+.eh-badge,
+.eh-dashboard-score,
+.eh-dashboard-status,
+.eh-dashboard-job-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-family: var(--font-inter);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.eh-badge-primary {
+  background: var(--eh-primary-soft);
+  color: var(--eh-primary);
+}
+
+.eh-badge-secondary {
+  background: var(--eh-secondary);
+  color: var(--eh-foreground);
+}
+
+.eh-badge-success {
+  background: var(--eh-success-soft);
+  color: var(--eh-success);
+}
+
+.eh-badge-warning {
+  background: var(--eh-accent-soft);
+  color: var(--eh-accent);
+}
+
+.eh-badge-destructive {
+  background: var(--eh-destructive-soft);
+  color: var(--eh-destructive);
+}
+
+.eh-input .q-field__control,
+.eh-input .q-field__native,
+.eh-input input,
+.eh-input textarea {
+  border-color: var(--eh-border);
+  color: var(--eh-foreground);
+}
+
+.eh-input .q-field__control {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--eh-radius);
+  background: var(--eh-card);
+  box-shadow: none;
+}
+
+.eh-input.q-field--outlined .q-field__control::before,
+.eh-input.q-field--outlined .q-field__control::after {
+  border-radius: var(--eh-radius);
+}
+
+.eh-input.q-field--outlined .q-field__control::before {
+  border: 1px solid var(--eh-border) !important;
+}
+
+.eh-input.q-field--outlined .q-field__control::after {
+  border: 0 !important;
+}
+
+.eh-input.q-field--outlined.q-field--focused .q-field__control::before,
+.eh-input.q-field--outlined.q-field--highlighted .q-field__control::before,
+.eh-input.q-field--outlined .q-field__control:focus-within::before {
+  border-color: var(--eh-primary) !important;
+}
+
+.eh-input.q-field--focused .q-field__control,
+.eh-input.q-field--highlighted .q-field__control,
+.eh-input .q-field__control:focus-within {
+  box-shadow: none;
+}
+
+.eh-input input,
+.eh-input textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.eh-input .q-placeholder,
+.eh-input input::placeholder,
+.eh-input textarea::placeholder {
+  color: var(--eh-muted-foreground);
+  opacity: 1;
+}
+
+.eh-list-item {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--eh-border);
+  border-radius: var(--eh-radius);
+  background: var(--eh-muted);
+  color: var(--eh-card-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.eh-brand {
+  min-width: 0;
+}
+
+.eh-brand-header {
+  align-items: center;
+  gap: 12px;
+}
+
+.eh-brand-auth {
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.eh-brand-logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--eh-primary);
+  color: var(--eh-primary-foreground);
+}
+
+.eh-brand-header .eh-brand-logo-mark {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: var(--eh-radius);
+}
+
+.eh-brand-auth .eh-brand-logo-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--eh-radius);
+}
+
+.eh-brand-logo-icon {
+  color: var(--eh-primary-foreground);
+}
+
+.eh-brand-header .eh-brand-logo-icon {
+  font-size: 20px;
+}
+
+.eh-brand-auth .eh-brand-logo-icon {
+  font-size: 28px;
+}
+
+.eh-brand-copy {
+  gap: 0;
+  min-width: 0;
+}
+
+.eh-brand-auth .eh-brand-copy {
+  align-items: center;
+  gap: 12px;
+}
+
+.eh-brand-title {
+  font-family: var(--font-plus-jakarta);
+  color: var(--eh-foreground);
+}
+
+.eh-brand-header .eh-brand-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.eh-brand-auth .eh-brand-title {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.eh-brand-subtitle {
+  color: var(--eh-muted-foreground);
+}
+
+.eh-brand-header .eh-brand-subtitle {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.eh-brand-auth .eh-brand-subtitle {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+}

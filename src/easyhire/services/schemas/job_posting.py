@@ -56,6 +56,12 @@ class JobPostingRead(SQLModel):
     updated_at: datetime
 
 
+class JobPostingDashboardStats(SQLModel):
+    """Aggregate job posting counts for the HR dashboard."""
+
+    active_jobs: int
+
+
 class JobPostingUpdate(SQLModel):
     """Partial update payload for a job posting.
 

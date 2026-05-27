@@ -11,6 +11,9 @@ APPLICATION_STATUS_SHORTLISTED = "shortlisted"
 APPLICATION_STATUS_INTERVIEW = "interview"
 APPLICATION_STATUS_REJECTED = "rejected"
 APPLICATION_STATUS_HIRED = "hired"
+MATCH_SOURCE_OPENAI = "openai"
+MATCH_SOURCE_MOCK = "mock"
+MATCH_SOURCE_UNAVAILABLE = "unavailable"
 APPLICATION_STATUSES = frozenset(
     {
         APPLICATION_STATUS_SUBMITTED,
@@ -21,9 +24,17 @@ APPLICATION_STATUSES = frozenset(
         APPLICATION_STATUS_HIRED,
     }
 )
+MATCH_SOURCES = frozenset(
+    {
+        MATCH_SOURCE_OPENAI,
+        MATCH_SOURCE_MOCK,
+        MATCH_SOURCE_UNAVAILABLE,
+    }
+)
 _APPLICATION_STATUSES_SQL = ", ".join(
     f"'{status}'" for status in sorted(APPLICATION_STATUSES)
 )
+_MATCH_SOURCES_SQL = ", ".join(f"'{source}'" for source in sorted(MATCH_SOURCES))
 
 
 class Application(SQLModel, table=True):
@@ -43,6 +54,10 @@ class Application(SQLModel, table=True):
         CheckConstraint(
             f"status IN ({_APPLICATION_STATUSES_SQL})",
             name="ck_applications_status",
+        ),
+        CheckConstraint(
+            f"match_source IS NULL OR match_source IN ({_MATCH_SOURCES_SQL})",
+            name="ck_applications_match_source",
         ),
         Index("ix_applications_job_posting_status", "job_posting_id", "status"),
         Index(
@@ -81,6 +96,19 @@ class Application(SQLModel, table=True):
         sa_column=Column(Text, nullable=True),
     )
     match_score: int | None = Field(default=None, ge=0, le=100)
+    match_source: str | None = Field(default=None, max_length=20)
+    match_reasoning_summary: str | None = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
+    )
+    match_evidence_text: str | None = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
+    )
+    match_suspicious_instructions_detected: bool = Field(
+        default=False,
+        nullable=False,
+    )
     status: str = Field(default=APPLICATION_STATUS_SUBMITTED, max_length=20, index=True)
     submitted_at: datetime = Field(default_factory=utc_now, nullable=False, index=True)
     updated_at: datetime = Field(default_factory=utc_now, nullable=False)

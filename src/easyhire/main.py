@@ -1,6 +1,9 @@
+import logging
+import os
 import base64
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 
@@ -10,6 +13,31 @@ from easyhire.db.session import create_db_and_tables, get_session
 
 _HEALTH_CHECK_PATH = "/api/health"
 _BASIC_AUTH_REALM = 'Basic realm="EasyHire"'
+_logger = logging.getLogger(__name__)
+
+
+def _load_env_file() -> None:
+    """Populate ``os.environ`` from ``.env.local`` (preferred) or ``.env``.
+
+    Existing environment variables win, so a shell ``export`` still overrides
+    the file. Without this, ``OPENAI_API_KEY`` in ``.env.local`` is invisible
+    to the app when launched with plain ``uvicorn``.
+    """
+    for filename in (".env.local", ".env"):
+        path = Path(filename)
+        if not path.exists():
+            continue
+        for raw_line in path.read_text().splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+        _logger.info("Loaded environment variables from %s", filename)
+        return
 
 
 @asynccontextmanager
@@ -23,6 +51,10 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     """Create the NiceGUI/FastAPI application."""
+    _load_env_file()
+    logging.getLogger("easyhire").setLevel(
+        os.getenv("EASYHIRE_LOG_LEVEL", "INFO").upper()
+    )
     settings = load_settings()
 
     app = FastAPI(

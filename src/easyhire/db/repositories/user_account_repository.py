@@ -5,6 +5,9 @@ from sqlmodel import Session, select
 from easyhire.db.models import UserAccount
 from easyhire.db.models.timestamps import utc_now
 from easyhire.db.models.user_account import ROLE_CANDIDATE, normalize_user_account_email
+from easyhire.db.repositories._persistence import apply_known_updates, commit_and_refresh
+
+_USER_ACCOUNT_UPDATE_FIELDS = frozenset({"email", "password_hash", "role", "is_active"})
 
 
 class UserAccountRepository:
@@ -25,10 +28,7 @@ class UserAccountRepository:
             role=role,
             is_active=is_active,
         )
-        session.add(account)
-        session.commit()
-        session.refresh(account)
-        return account
+        return commit_and_refresh(session, account)
 
     def get_by_id(self, session: Session, id: int) -> UserAccount | None:
         return session.get(UserAccount, id)
@@ -49,13 +49,12 @@ class UserAccountRepository:
         if account is None:
             return None
 
-        for field_name, value in updates.items():
-            if field_name == "email":
-                value = normalize_user_account_email(value)
-            setattr(account, field_name, value)
+        apply_known_updates(
+            account,
+            updates,
+            allowed_fields=_USER_ACCOUNT_UPDATE_FIELDS,
+            normalizers={"email": normalize_user_account_email},
+        )
         account.updated_at = utc_now()
 
-        session.add(account)
-        session.commit()
-        session.refresh(account)
-        return account
+        return commit_and_refresh(session, account)

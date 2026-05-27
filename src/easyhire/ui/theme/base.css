@@ -1,0 +1,181 @@
+/* Base tokens, typography, and shared page defaults. */
+
+:root {
+  --font-plus-jakarta: 'Plus Jakarta Sans', sans-serif;
+  --font-inter: 'Inter', sans-serif;
+  --font-jetbrains-mono: 'JetBrains Mono', monospace;
+  --eh-primary: #0d9488;
+  --eh-primary-hover: #0f766e;
+  --eh-primary-foreground: #ffffff;
+  --eh-background: #fafbfc;
+  --eh-foreground: #0f172a;
+  --eh-card: #ffffff;
+  --eh-card-foreground: #0f172a;
+  --eh-secondary: #f1f5f9;
+  --eh-secondary-hover: #e2e8f0;
+  --eh-muted: #f1f5f9;
+  --eh-muted-foreground: #64748b;
+  --eh-accent: #f59e0b;
+  --eh-destructive: #ef4444;
+  --eh-destructive-hover: #dc2626;
+  --eh-success: #10b981;
+  --eh-border: #e2e8f0;
+  --eh-ring: #0d9488;
+  --eh-radius: 8px;
+  --eh-radius-card: 12px;
+  --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --eh-shadow-md: 0 4px 8px rgba(15, 23, 42, 0.08);
+  --eh-shadow-lg: 0 12px 24px rgba(15, 23, 42, 0.10);
+  --eh-primary-soft: color-mix(in srgb, var(--eh-primary) 12%, var(--eh-card));
+  --eh-accent-soft: color-mix(in srgb, var(--eh-accent) 14%, var(--eh-card));
+  --eh-success-soft: color-mix(in srgb, var(--eh-success) 12%, var(--eh-card));
+  --eh-destructive-soft: color-mix(in srgb, var(--eh-destructive) 12%, var(--eh-card));
+  --eh-primary-border-soft: color-mix(in srgb, var(--eh-primary) 35%, var(--eh-border));
+  --eh-primary-border: color-mix(in srgb, var(--eh-primary) 50%, var(--eh-border));
+  --eh-primary-border-strong: color-mix(in srgb, var(--eh-primary) 55%, var(--eh-border));
+  --eh-muted-card: color-mix(in srgb, var(--eh-muted) 45%, var(--eh-card));
+  --eh-ring-shadow: color-mix(in srgb, var(--eh-ring) 22%, transparent);
+}
+
+.dark {
+  --eh-primary: #2dd4bf;
+  --eh-primary-hover: #14b8a6;
+  --eh-primary-foreground: #0f172a;
+  --eh-background: #0f172a;
+  --eh-foreground: #f1f5f9;
+  --eh-card: #1e293b;
+  --eh-card-foreground: #f1f5f9;
+  --eh-secondary: #334155;
+  --eh-secondary-hover: #475569;
+  --eh-muted: #334155;
+  --eh-muted-foreground: #94a3b8;
+  --eh-accent: #fbbf24;
+  --eh-destructive: #dc2626;
+  --eh-destructive-hover: #b91c1c;
+  --eh-success: #34d399;
+  --eh-border: #334155;
+  --eh-ring: #2dd4bf;
+  --eh-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.24);
+  --eh-shadow-md: 0 4px 8px rgba(15, 23, 42, 0.28);
+  --eh-shadow-lg: 0 12px 24px rgba(15, 23, 42, 0.32);
+  --eh-muted-card: color-mix(in srgb, var(--eh-muted) 45%, var(--eh-card));
+  --eh-ring-shadow: color-mix(in srgb, var(--eh-ring) 22%, transparent);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--eh-background);
+  color: var(--eh-foreground);
+  font-family: var(--font-inter);
+}
+
+body {
+  line-height: 1.625;
+}
+
+a {
+  color: var(--eh-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--eh-primary-hover);
+}
+
+h1,
+.eh-h1,
+h2,
+.eh-h2,
+h3,
+.eh-h3,
+h4,
+.eh-h4 {
+  margin: 0;
+  font-family: var(--font-plus-jakarta);
+  color: var(--eh-foreground);
+}
+
+h1,
+.eh-h1 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+h2,
+.eh-h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+h3,
+.eh-h3 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+h4,
+.eh-h4 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.eh-body-lg,
+.eh-body,
+.eh-body-sm,
+.eh-caption {
+  margin: 0;
+  font-family: var(--font-inter);
+}
+
+.eh-body-lg {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.eh-body {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.eh-body-sm {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.eh-caption {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.eh-text-muted {
+  color: var(--eh-muted-foreground);
+}
+
+.eh-code,
+code,
+pre {
+  font-family: var(--font-jetbrains-mono);
+}
+
+.eh-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--eh-border);
+  border-radius: 6px;
+  background: var(--eh-muted);
+  color: var(--eh-card-foreground);
+  font-size: 14px;
+  line-height: 1.4;
+}
