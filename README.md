@@ -123,16 +123,16 @@ The SVG mockups below document the planned EasyHire user interface across the pu
 
 | Mockups |
 |----|
-| <a href="./gui-mockups/Homepage.svg"><img src="./gui-mockups/Homepage.svg" alt="Homepage mockup" width="962"></a><br>Homepage |
-| <a href="./gui-mockups/Log%20In.svg"><img src="./gui-mockups/Log%20In.svg" alt="Log in mockup" width="960"></a><br>Log In |
-| <a href="./gui-mockups/Register%20as%20Applicant.svg"><img src="./gui-mockups/Register%20as%20Applicant.svg" alt="Register as applicant mockup" width="960"></a><br>Register as Applicant |
-| <a href="./gui-mockups/Register%20as%20HR%20Manager.svg"><img src="./gui-mockups/Register%20as%20HR%20Manager.svg" alt="Register as HR manager mockup" width="960"></a><br>Register as HR Manager |
-| <a href="./gui-mockups/Job%20Detail.svg"><img src="./gui-mockups/Job%20Detail.svg" alt="Job detail mockup" width="962"></a><br>Job Detail |
-| <a href="./gui-mockups/Application%20Overview.svg"><img src="./gui-mockups/Application%20Overview.svg" alt="Application overview mockup" width="962"></a><br>Application Overview |
-| <a href="./gui-mockups/Applicants%20Overivew.svg"><img src="./gui-mockups/Applicants%20Overivew.svg" alt="Applicants overview mockup" width="962"></a><br>Applicants Overview |
-| <a href="./gui-mockups/Applicant%20Detail.svg"><img src="./gui-mockups/Applicant%20Detail.svg" alt="Applicant detail mockup" width="962"></a><br>Applicant Detail |
-| <a href="./gui-mockups/Neue%20Stellenanzeige.svg"><img src="./gui-mockups/Neue%20Stellenanzeige.svg" alt="New job posting mockup" width="962"></a><br>New Job Posting |
-| <a href="./gui-mockups/Stellenanzeige%20bearbeiten.svg"><img src="./gui-mockups/Stellenanzeige%20bearbeiten.svg" alt="Edit job posting mockup" width="962"></a><br>Edit Job Posting |
+| <a href="./docs/gui-mockups/Homepage.svg"><img src="./docs/gui-mockups/Homepage.svg" alt="Homepage mockup" width="962"></a><br>Homepage |
+| <a href="./docs/gui-mockups/Log%20In.svg"><img src="./docs/gui-mockups/Log%20In.svg" alt="Log in mockup" width="960"></a><br>Log In |
+| <a href="./docs/gui-mockups/Register%20as%20Applicant.svg"><img src="./docs/gui-mockups/Register%20as%20Applicant.svg" alt="Register as applicant mockup" width="960"></a><br>Register as Applicant |
+| <a href="./docs/gui-mockups/Register%20as%20HR%20Manager.svg"><img src="./docs/gui-mockups/Register%20as%20HR%20Manager.svg" alt="Register as HR manager mockup" width="960"></a><br>Register as HR Manager |
+| <a href="./docs/gui-mockups/Job%20Detail.svg"><img src="./docs/gui-mockups/Job%20Detail.svg" alt="Job detail mockup" width="962"></a><br>Job Detail |
+| <a href="./docs/gui-mockups/Application%20Overview.svg"><img src="./docs/gui-mockups/Application%20Overview.svg" alt="Application overview mockup" width="962"></a><br>Application Overview |
+| <a href="./docs/gui-mockups/Applicants%20Overivew.svg"><img src="./docs/gui-mockups/Applicants%20Overivew.svg" alt="Applicants overview mockup" width="962"></a><br>Applicants Overview |
+| <a href="./docs/gui-mockups/Applicant%20Detail.svg"><img src="./docs/gui-mockups/Applicant%20Detail.svg" alt="Applicant detail mockup" width="962"></a><br>Applicant Detail |
+| <a href="./docs/gui-mockups/Neue%20Stellenanzeige.svg"><img src="./docs/gui-mockups/Neue%20Stellenanzeige.svg" alt="New job posting mockup" width="962"></a><br>New Job Posting |
+| <a href="./docs/gui-mockups/Stellenanzeige%20bearbeiten.svg"><img src="./docs/gui-mockups/Stellenanzeige%20bearbeiten.svg" alt="Edit job posting mockup" width="962"></a><br>Edit Job Posting |
 
 ---
 
@@ -437,9 +437,9 @@ pytest -q
 Single test file:
 
 ```bash
-pytest tests/unit/test_security.py
+pytest tests/unit/test_matching_service.py
 pytest tests/db/test_application_repository.py
-pytest tests/integration/test_app_bootstrap.py
+pytest tests/integration/test_e2e.py
 ```
 
 **Test scope (course-sized).** The test suite is intentionally focused rather than exhaustive — it covers the parts most likely to regress and most useful to demonstrate during the oral review:
@@ -482,9 +482,6 @@ The following items are explicitly **out of scope** for the current course submi
 ---
 
 ## ❓ FAQ
-
-**Q: Why NiceGUI and not React/Vue?**
-Pure Python — no JS build step. The whole team can contribute to the frontend without learning a separate framework.
 
 **Q: Does the project use FastAPI directly?**
 NiceGUI is built on top of FastAPI and already runs inside a FastAPI application in this project. We keep a small FastAPI layer for application startup and lifespan handling, while the NiceGUI pages call Python services directly without a separate REST API for the bootstrap flow.
