@@ -156,6 +156,7 @@ def _render_listing_view(postings: tuple[JobPostingRead, ...]) -> None:
         render_public_header(redirect_to="/")
 
         with ui.column().classes("eh-jobs-main"):
+            filters_panel = ui.column().classes("eh-jobs-filter-shell")
             summary_panel = ui.column().classes("eh-jobs-summary-shell")
             job_list_panel = ui.column().classes("eh-jobs-list-shell")
 
@@ -195,11 +196,12 @@ def _render_listing_view(postings: tuple[JobPostingRead, ...]) -> None:
                     filter_state["value"] = replace(filter_state["value"], query=normalized)
                 render()
 
-            _render_filters(
-                on_change=update_filter,
-                department_options=department_options,
-                location_options=location_options,
-            )
+            with filters_panel:
+                _render_filters(
+                    on_change=update_filter,
+                    department_options=department_options,
+                    location_options=location_options,
+                )
             render()
 
 

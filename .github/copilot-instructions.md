@@ -19,7 +19,7 @@ Follow the canonical project instructions in `AGENTS.md`. This file exists becau
 - App entry point: `uvicorn easyhire.ui_app:app --reload --app-dir src`
 - Tests: `pytest -q`
 - Source root: `src/easyhire/`
-- Docs to respect: `docs/er_diagram.md` and `docs/service-contracts.md`
+- Docs to respect: `README.md`
 - UI style source: `.agents/skills/easyhire-brand-guidelines/references/easyhire-brand-guidelines.md`
 
 ## Implementation Rules

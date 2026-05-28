@@ -11,7 +11,6 @@ AI-powered resume screening that ranks candidates by match score so HR teams spe
 - [Problem](#-problem)
 - [Scenario](#-scenario)
 - [Architecture](#️-architecture)
-- [AI Agent Instructions](#-ai-agent-instructions)
 - [Project Structure](#-project-structure)
 - [App Flow](#-app-flow)
 - [GUI Mockups](#️-gui-mockups)
@@ -54,29 +53,10 @@ Three-tier layered architecture. NiceGUI is mounted on FastAPI via `ui.run_with(
 
 ---
 
-## 🤖 AI Agent Instructions
-
-Shared guidance for AI coding agents lives in [`AGENTS.md`](AGENTS.md). Tool-specific entry files keep Codex, GitHub Copilot, Claude, and Gemini aligned with the same project rules:
-
-- `AGENTS.md` — canonical repository instructions
-- `.github/copilot-instructions.md` — GitHub Copilot repository instructions
-- `CLAUDE.md` — Claude Code project memory importing `AGENTS.md`
-- `GEMINI.md` — Gemini context importing `AGENTS.md`
-
-Keep these files in English and update them when architecture, workflows, or project decisions change.
-
----
-
 ## 📁 Project Structure
 
 ```
 easy-hire/
-├── AGENTS.md               # Shared AI-agent instructions
-├── CLAUDE.md               # Claude Code entry file
-├── GEMINI.md               # Gemini entry file
-├── .github/
-│   ├── copilot-instructions.md
-│   └── instructions/
 ├── src/easyhire/
 │   ├── core/
 │   │   ├── security.py         # hash_password / verify_password (pwdlib)
@@ -167,74 +147,9 @@ Current table structure — aligned with the ER diagram:
 | `job_postings` | id, created_by_user_account_id, title, department, location, location_type, employment_type, salary_min, salary_max, currency, status, published_at | → user_accounts |
 | `applications` | id, candidate_id, job_posting_id, resume_original_filename, resume_storage_path, resume_mime_type, resume_uploaded_at, resume_extracted_text, additional_info_text, match_score, match_source, match_reasoning_summary, match_evidence_text, match_suspicious_instructions_detected, status, submitted_at, updated_at | → candidates, → job_postings |
 
-```mermaid
-erDiagram
-    USER_ACCOUNT {
-        int id PK
-        string email UK
-        string password_hash
-        string role
-        boolean is_active
-        datetime created_at
-        datetime updated_at
-    }
+### ER Diagram (Chen Notation)
 
-    CANDIDATE {
-        int id PK
-        int user_account_id FK
-        string full_name
-        string phone
-        string linkedin_url
-        datetime created_at
-        datetime updated_at
-    }
-
-    JOB_POSTING {
-        int id PK
-        int created_by_user_account_id FK
-        string title
-        string department
-        string location
-        string location_type
-        string employment_type
-        text description
-        text requirements_text
-        text responsibilities_text
-        text nice_to_have_text
-        decimal salary_min
-        decimal salary_max
-        string currency
-        string status
-        datetime published_at
-        datetime created_at
-        datetime updated_at
-    }
-
-    APPLICATION {
-        int id PK
-        int candidate_id FK
-        int job_posting_id FK
-        string resume_original_filename
-        string resume_storage_path
-        string resume_mime_type
-        datetime resume_uploaded_at
-        text resume_extracted_text
-        text additional_info_text
-        int match_score
-        string match_source
-        text match_reasoning_summary
-        text match_evidence_text
-        boolean match_suspicious_instructions_detected
-        string status
-        datetime submitted_at
-        datetime updated_at
-    }
-
-    USER_ACCOUNT ||--o| CANDIDATE : owns_profile
-    USER_ACCOUNT ||--o{ JOB_POSTING : creates
-    CANDIDATE ||--o{ APPLICATION : submits
-    JOB_POSTING ||--o{ APPLICATION : receives
-```
+<a href="./docs/erd_chennotation.svg"><img src="./docs/erd_chennotation.svg" alt="EasyHire entity relationship diagram in Chen notation"></a>
 
 Recommended constraints and behavior:
 
@@ -302,7 +217,7 @@ EasyHire ships a deliberately small but complete authentication flow sized for t
 - Company onboarding flows
 - Payment, subscription, or billing logic
 
-These exclusions are intentional and documented in `docs/service-contracts.md`; see [Future Extensions](#-future-extensions) for the rationale and a possible roadmap.
+These exclusions are intentional for the course scope; see [Future Extensions](#-future-extensions) for the rationale and a possible roadmap.
 
 ---
 
@@ -504,10 +419,10 @@ Dependencies or behavior may have changed.
 
 | Push | Do not push |
 |---|---|
-| `src/`, `tests/` | `.venv/` |
-| `docs/`, `AGENTS.md`, `.github/` | `__pycache__/` |
+| `src/`, `tests/`, `docs/` | `.venv/` |
+| Project configuration and documentation | `__pycache__/` |
 | `requirements.txt` | `data/sqlite/` (local DB) |
-| `README.md`, `CONTRIBUTING.md` | `.env`, `.env.local` (secrets) |
+| Static assets | `.env`, `.env.local` (secrets) |
 
 *(All covered by `.gitignore`.)*
 
