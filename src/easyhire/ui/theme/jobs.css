@@ -36,6 +36,10 @@
   border-radius: var(--eh-radius);
 }
 
+.eh-jobs-filter-shell {
+  width: 100%;
+}
+
 .eh-jobs-filter-card {
   width: 100%;
   margin-bottom: 32px;
