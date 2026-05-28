@@ -112,9 +112,6 @@ def _render_ai_matching_card(row: ApplicationDashboardDetailRow) -> None:
             _render_optional_note(
                 "Kurzbegründung", row.match_reasoning_summary
             )
-            _render_optional_note(
-                "Evidenz aus dem Lebenslauf", row.match_evidence_text
-            )
 
 
 def _render_application_information_card(row: ApplicationDashboardDetailRow) -> None:
